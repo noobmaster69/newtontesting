@@ -3,259 +3,474 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Newton Math Solver</title>
+<title>Newton — Symbolic Math Solver</title>
+<script>
+  (function () {
+    var t = localStorage.getItem('newton-theme');
+    if (!t) t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', t);
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script>
 <style>
   :root {
-    --bg: #f4f6fb;
+    --bg: #eef1f8;
+    --blob-a: rgba(76, 102, 245, 0.14);
+    --blob-b: rgba(139, 92, 246, 0.12);
     --card: #ffffff;
-    --text: #1a2233;
-    --muted: #6b7487;
-    --accent: #3b5bdb;
-    --accent-soft: #e7ecff;
-    --border: #dde3ef;
-    --result-bg: #f0f7f2;
-    --result-border: #b7dcc3;
-    --error-bg: #fdf0f0;
-    --error-border: #eebcbc;
-    --error-text: #a03030;
+    --border: #e3e7f2;
+    --text: #171c2e;
+    --muted: #5f6880;
+    --accent: #4c66f5;
+    --accent-2: #8b5cf6;
+    --accent-soft: #edf0fe;
+    --chip-bg: #f4f6fc;
+    --input-bg: #f7f9fd;
+    --ok-bg: #f1faf5;
+    --ok-border: #c4e7d2;
+    --err-bg: #fdf1f1;
+    --err-border: #efc4c4;
+    --err-text: #a03030;
+    --shadow: 0 12px 32px rgba(23, 28, 46, 0.08);
+    --shadow-btn: 0 6px 18px rgba(76, 102, 245, 0.35);
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #12151d;
-      --card: #1b2029;
-      --text: #e8ecf4;
-      --muted: #9aa3b5;
-      --accent: #7b96ff;
-      --accent-soft: #26304a;
-      --border: #2c3442;
-      --result-bg: #1b2a20;
-      --result-border: #2f5540;
-      --error-bg: #2e1c1c;
-      --error-border: #5a3030;
-      --error-text: #ff9b9b;
-    }
+  [data-theme="dark"] {
+    --bg: #0b0e18;
+    --blob-a: rgba(124, 147, 255, 0.13);
+    --blob-b: rgba(177, 140, 255, 0.10);
+    --card: #141927;
+    --border: #242b40;
+    --text: #e9edf8;
+    --muted: #96a0b8;
+    --accent: #7c93ff;
+    --accent-2: #b18cff;
+    --accent-soft: #212a45;
+    --chip-bg: #1a2033;
+    --input-bg: #0f1422;
+    --ok-bg: #12241b;
+    --ok-border: #29553d;
+    --err-bg: #2e1c1c;
+    --err-border: #5a3030;
+    --err-text: #ff9b9b;
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    --shadow-btn: 0 6px 20px rgba(124, 147, 255, 0.28);
   }
+
   * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
   body {
     margin: 0;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
     background: var(--bg);
     color: var(--text);
     min-height: 100vh;
-    padding: 2rem 1rem 4rem;
+    padding: 2.2rem 1.2rem 4rem;
+    transition: background 0.25s, color 0.25s;
   }
-  .container { max-width: 680px; margin: 0 auto; }
-  header { text-align: center; margin-bottom: 1.5rem; }
-  header h1 { margin: 0 0 0.25rem; font-size: 1.7rem; }
-  header p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background:
+      radial-gradient(600px 420px at 12% -5%, var(--blob-a), transparent 70%),
+      radial-gradient(700px 480px at 95% 8%, var(--blob-b), transparent 70%);
+    pointer-events: none;
+  }
+  .app { max-width: 1080px; margin: 0 auto; }
+
+  /* ---------- header ---------- */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1.8rem;
+    gap: 1rem;
+  }
+  .brand { display: flex; align-items: center; gap: 0.85rem; }
+  .brand .mark {
+    width: 46px;
+    height: 46px;
+    border-radius: 13px;
+    display: grid;
+    place-items: center;
+    font-family: "Space Grotesk", sans-serif;
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #fff;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    box-shadow: var(--shadow-btn);
+    user-select: none;
+  }
+  .brand h1 {
+    margin: 0;
+    font-family: "Space Grotesk", sans-serif;
+    font-size: 1.45rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .brand p { margin: 0.1rem 0 0; color: var(--muted); font-size: 0.85rem; }
+  .theme-btn {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    font-size: 1.1rem;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    transition: transform 0.15s;
+    flex-shrink: 0;
+  }
+  .theme-btn:hover { transform: translateY(-1px); }
+
+  /* ---------- layout ---------- */
+  .layout { display: grid; grid-template-columns: 1fr; gap: 1.2rem; align-items: start; }
+  @media (min-width: 1000px) { .layout { grid-template-columns: 11fr 9fr; } }
+
   .card {
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 1.25rem;
-    margin-bottom: 1rem;
+    border-radius: 18px;
+    padding: 1.4rem;
+    box-shadow: var(--shadow);
+    transition: background 0.25s, border-color 0.25s;
   }
-  label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.4rem; }
-  .ops {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(105px, 1fr));
-    gap: 0.4rem;
-    margin-bottom: 1.1rem;
-  }
-  .ops button {
-    border: 1px solid var(--border);
-    background: transparent;
-    color: var(--text);
-    border-radius: 8px;
-    padding: 0.45rem 0.3rem;
-    font-size: 0.85rem;
-    cursor: pointer;
-    transition: background 0.12s, border-color 0.12s;
-  }
-  .ops button:hover { border-color: var(--accent); }
-  .ops button.active {
-    background: var(--accent-soft);
-    border-color: var(--accent);
-    color: var(--accent);
+  .card + .card { margin-top: 1.2rem; }
+
+  label, .grouplabel {
+    display: block;
+    font-size: 0.72rem;
     font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 0.45rem;
   }
-  .field-row { display: flex; gap: 0.6rem; }
-  .field-row > div { flex: 1; }
+
+  /* ---------- operation chips ---------- */
+  .group { margin-bottom: 0.9rem; }
+  .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .chips button {
+    border: 1px solid var(--border);
+    background: var(--chip-bg);
+    color: var(--text);
+    border-radius: 999px;
+    padding: 0.42rem 0.9rem;
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color 0.12s, background 0.15s, color 0.15s, transform 0.12s;
+  }
+  .chips button:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .chips button.active {
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    border-color: transparent;
+    color: #fff;
+    font-weight: 600;
+    box-shadow: var(--shadow-btn);
+  }
+
+  /* ---------- inputs ---------- */
+  .exprhead { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; }
+  .example {
+    border: none;
+    background: none;
+    color: var(--accent);
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.78rem;
+    cursor: pointer;
+    padding: 0;
+  }
+  .example:hover { text-decoration: underline; }
   input[type="text"] {
     width: 100%;
-    padding: 0.65rem 0.75rem;
+    padding: 0.75rem 0.9rem;
     font-size: 1.05rem;
-    font-family: "SF Mono", Menlo, Consolas, monospace;
+    font-family: "JetBrains Mono", Menlo, monospace;
     border: 1px solid var(--border);
-    border-radius: 8px;
-    background: var(--bg);
+    border-radius: 11px;
+    background: var(--input-bg);
     color: var(--text);
     outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
   }
-  input[type="text"]:focus { border-color: var(--accent); }
-  .hint { font-size: 0.8rem; color: var(--muted); margin: 0.45rem 0 0; line-height: 1.4; }
+  input[type="text"]:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+  .hint { font-size: 0.82rem; color: var(--muted); margin: 0.5rem 0 0; line-height: 1.45; }
   .extras { display: none; margin-top: 0.85rem; }
   .extras.visible { display: flex; gap: 0.6rem; }
   .extras > div { flex: 1; }
+
   .preview {
     display: none;
-    margin-top: 0.9rem;
-    padding: 0.8rem 1rem;
-    background: var(--bg);
+    margin-top: 0.95rem;
+    padding: 0.85rem 1rem;
+    background: var(--input-bg);
     border: 1px dashed var(--border);
-    border-radius: 10px;
+    border-radius: 12px;
     font-size: 1.15rem;
     overflow-x: auto;
     align-items: center;
-    gap: 0.6rem;
+    gap: 0.7rem;
   }
   .preview.visible { display: flex; }
   .preview .preview-label {
-    font-size: 0.7rem;
+    font-size: 0.68rem;
     font-weight: 600;
     color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    flex-shrink: 0;
+  }
+
+  .keypad { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.9rem; }
+  .keypad button {
+    border: 1px solid var(--border);
+    background: var(--chip-bg);
+    color: var(--text);
+    border-radius: 8px;
+    min-width: 2.3rem;
+    padding: 0.38rem 0.55rem;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.88rem;
+    cursor: pointer;
+    transition: border-color 0.12s, transform 0.12s;
+  }
+  .keypad button:hover { border-color: var(--accent); transform: translateY(-1px); }
+
+  .solve {
+    margin-top: 1.15rem;
+    width: 100%;
+    padding: 0.85rem;
+    font-family: "Space Grotesk", sans-serif;
+    font-size: 1.05rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: #fff;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    box-shadow: var(--shadow-btn);
+    transition: transform 0.15s, filter 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+  }
+  .solve:hover { transform: translateY(-1px); filter: brightness(1.06); }
+  .solve:disabled { opacity: 0.65; cursor: wait; transform: none; }
+  .spinner {
+    width: 1rem;
+    height: 1rem;
+    border: 2px solid rgba(255, 255, 255, 0.4);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    display: none;
+  }
+  .solve.loading .spinner { display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ---------- result ---------- */
+  #result-card { display: none; }
+  #result-card.visible { display: block; animation: pop 0.28s ease; }
+  @keyframes pop { from { opacity: 0; transform: translateY(8px); } }
+  .result-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    margin-bottom: 0.7rem;
+  }
+  .result-head h2 {
+    margin: 0;
+    font-family: "Space Grotesk", sans-serif;
+    font-size: 1.05rem;
+    font-weight: 600;
+  }
+  .copy-row { display: flex; gap: 0.4rem; }
+  .copy-btn {
+    border: 1px solid var(--border);
+    background: var(--chip-bg);
+    color: var(--muted);
+    border-radius: 8px;
+    padding: 0.3rem 0.65rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: color 0.12s, border-color 0.12s;
+  }
+  .copy-btn:hover { color: var(--accent); border-color: var(--accent); }
+  .result-box {
+    border-radius: 13px;
+    padding: 1.2rem 1.2rem;
+    font-size: 1.32rem;
+    overflow-x: auto;
+  }
+  .result-box.ok { background: var(--ok-bg); border: 1px solid var(--ok-border); }
+  .result-box.err { background: var(--err-bg); border: 1px solid var(--err-border); color: var(--err-text); font-size: 0.95rem; }
+  .result-raw {
+    margin-top: 0.6rem;
+    color: var(--muted);
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.78rem;
+  }
+  .result-meta { color: var(--muted); font-size: 0.83rem; margin-top: 0.35rem; }
+  .result-meta code { font-family: "JetBrains Mono", monospace; }
+
+  /* ---------- history ---------- */
+  .history-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.6rem;
+  }
+  .history-head h2 {
+    margin: 0;
+    font-family: "Space Grotesk", sans-serif;
+    font-size: 1.05rem;
+    font-weight: 600;
+  }
+  #clear-history {
+    border: none;
+    background: none;
+    color: var(--muted);
+    font-size: 0.78rem;
+    cursor: pointer;
+    padding: 0.2rem 0.3rem;
+  }
+  #clear-history:hover { color: var(--err-text); }
+  #history { list-style: none; margin: 0; padding: 0; }
+  #history li {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.6rem 0.5rem;
+    border-top: 1px solid var(--border);
+    font-size: 0.95rem;
+    cursor: pointer;
+    border-radius: 8px;
+    transition: background 0.12s;
+  }
+  #history li:hover { background: var(--accent-soft); }
+  #history li .op {
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-radius: 999px;
+    padding: 0.18rem 0.6rem;
+    font-size: 0.68rem;
+    font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
     flex-shrink: 0;
   }
-  .solve {
-    margin-top: 1.1rem;
-    width: 100%;
-    padding: 0.75rem;
-    font-size: 1rem;
-    font-weight: 600;
-    color: #fff;
-    background: var(--accent);
-    border: none;
-    border-radius: 8px;
-    cursor: pointer;
-  }
-  .solve:hover { filter: brightness(1.08); }
-  .solve:disabled { opacity: 0.6; cursor: wait; }
-  .keypad { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.85rem; }
-  .keypad button {
-    border: 1px solid var(--border);
-    background: var(--bg);
-    color: var(--text);
-    border-radius: 6px;
-    padding: 0.3rem 0.6rem;
-    font-family: "SF Mono", Menlo, Consolas, monospace;
-    font-size: 0.85rem;
-    cursor: pointer;
-  }
-  .keypad button:hover { border-color: var(--accent); }
-  #result-card { display: none; }
-  #result-card.visible { display: block; }
-  .result-box {
-    border-radius: 10px;
-    padding: 1.1rem 1.15rem;
-    font-size: 1.3rem;
-    overflow-x: auto;
-  }
-  .result-box.ok { background: var(--result-bg); border: 1px solid var(--result-border); }
-  .result-box.err { background: var(--error-bg); border: 1px solid var(--error-border); color: var(--error-text); font-size: 0.95rem; }
-  .result-raw {
-    margin-top: 0.55rem;
-    color: var(--muted);
-    font-family: "SF Mono", Menlo, Consolas, monospace;
-    font-size: 0.8rem;
-  }
-  .result-meta { color: var(--muted); font-size: 0.85rem; margin-bottom: 0.5rem; }
-  .result-meta code { font-family: "SF Mono", Menlo, Consolas, monospace; }
-  #history-card h2 { margin: 0 0 0.6rem; font-size: 1rem; }
-  #history { list-style: none; margin: 0; padding: 0; }
-  #history li {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.55rem 0.4rem;
-    border-top: 1px solid var(--border);
-    font-size: 0.95rem;
-    cursor: pointer;
-  }
-  #history li:hover { background: var(--accent-soft); border-radius: 6px; }
-  #history li .op {
-    color: var(--accent);
-    font-size: 0.72rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    flex-shrink: 0;
-  }
   #history li .math { overflow-x: auto; white-space: nowrap; }
-  footer { text-align: center; color: var(--muted); font-size: 0.8rem; margin-top: 1.5rem; }
-  footer a { color: var(--accent); }
+  .empty { color: var(--muted); font-size: 0.85rem; padding: 0.4rem 0.2rem; }
+
+  footer { text-align: center; color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
+  footer a { color: var(--accent); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+  footer code { font-family: "JetBrains Mono", monospace; font-size: 0.75rem; }
 </style>
 </head>
 <body>
-<div class="container">
-  <header>
-    <h1>&#10743; Newton Math Solver</h1>
-    <p>Symbolic math powered by the Newton API &middot; typeset with KaTeX</p>
-  </header>
-
-  <div class="card">
-    <label>Operation</label>
-    <div class="ops" id="ops"></div>
-
-    <div class="field-row">
+<div class="app">
+  <div class="topbar">
+    <div class="brand">
+      <div class="mark">&int;</div>
       <div>
-        <label for="expr" id="expr-label">Expression</label>
+        <h1>Newton</h1>
+        <p>Symbolic math solver &middot; typeset with KaTeX</p>
+      </div>
+    </div>
+    <button class="theme-btn" id="theme-toggle" title="Toggle theme">&#9789;</button>
+  </div>
+
+  <div class="layout">
+    <div>
+      <div class="card">
+        <div id="op-groups"></div>
+
+        <div class="exprhead">
+          <label for="expr">Expression</label>
+          <button class="example" id="example-btn"></button>
+        </div>
         <input type="text" id="expr" placeholder="x^2 + 2x" autocomplete="off" spellcheck="false">
+
+        <div class="extras" id="extras-tangent">
+          <div>
+            <label for="tangent-x">x value</label>
+            <input type="text" id="tangent-x" placeholder="2" autocomplete="off">
+          </div>
+        </div>
+        <div class="extras" id="extras-area">
+          <div>
+            <label for="area-from">From x</label>
+            <input type="text" id="area-from" placeholder="2" autocomplete="off">
+          </div>
+          <div>
+            <label for="area-to">To x</label>
+            <input type="text" id="area-to" placeholder="4" autocomplete="off">
+          </div>
+        </div>
+        <div class="extras" id="extras-log">
+          <div>
+            <label for="log-base">Base</label>
+            <input type="text" id="log-base" placeholder="2" autocomplete="off">
+          </div>
+        </div>
+
+        <div class="preview" id="preview">
+          <span class="preview-label">Preview</span>
+          <span id="preview-math"></span>
+        </div>
+
+        <p class="hint" id="hint"></p>
+
+        <div class="keypad" id="keypad"></div>
+
+        <button class="solve" id="solve"><span class="spinner"></span><span id="solve-label">Solve</span></button>
       </div>
     </div>
 
-    <div class="extras" id="extras-tangent">
-      <div>
-        <label for="tangent-x">x value</label>
-        <input type="text" id="tangent-x" placeholder="2" autocomplete="off">
+    <div>
+      <div class="card" id="result-card">
+        <div class="result-head">
+          <h2>Result</h2>
+          <div class="copy-row">
+            <button class="copy-btn" id="copy-raw">Copy result</button>
+            <button class="copy-btn" id="copy-latex">Copy LaTeX</button>
+          </div>
+        </div>
+        <div class="result-box" id="result-box"></div>
+        <div class="result-raw" id="result-raw"></div>
+        <div class="result-meta" id="result-meta"></div>
+      </div>
+
+      <div class="card" id="history-card">
+        <div class="history-head">
+          <h2>History</h2>
+          <button id="clear-history" title="Clear history">Clear</button>
+        </div>
+        <ul id="history"></ul>
+        <div class="empty" id="history-empty">Solved equations will appear here.</div>
       </div>
     </div>
-    <div class="extras" id="extras-area">
-      <div>
-        <label for="area-from">From x</label>
-        <input type="text" id="area-from" placeholder="2" autocomplete="off">
-      </div>
-      <div>
-        <label for="area-to">To x</label>
-        <input type="text" id="area-to" placeholder="4" autocomplete="off">
-      </div>
-    </div>
-    <div class="extras" id="extras-log">
-      <div>
-        <label for="log-base">Base</label>
-        <input type="text" id="log-base" placeholder="2" autocomplete="off">
-      </div>
-    </div>
-
-    <div class="preview" id="preview">
-      <span class="preview-label">Preview</span>
-      <span id="preview-math"></span>
-    </div>
-
-    <p class="hint" id="hint"></p>
-
-    <div class="keypad" id="keypad"></div>
-
-    <button class="solve" id="solve">Solve</button>
-  </div>
-
-  <div class="card" id="result-card">
-    <div class="result-meta" id="result-meta"></div>
-    <div class="result-box" id="result-box"></div>
-    <div class="result-raw" id="result-raw"></div>
-  </div>
-
-  <div class="card" id="history-card" style="display:none">
-    <h2>History</h2>
-    <ul id="history"></ul>
   </div>
 
   <footer>
-    Powered by <a href="https://github.com/aunyks/newton-api" target="_blank" rel="noopener">newton-api</a> &middot; fractions: use <code>(over)</code> or <code>/</code>, e.g. <code>2(over)4</code>
+    Powered by <a href="https://github.com/aunyks/newton-api" target="_blank" rel="noopener">newton-api</a>
+    &middot; fractions: <code>(over)</code> or <code>/</code> &middot; constants: <code>pi</code>, <code>e</code>
   </footer>
 </div>
 
@@ -263,24 +478,39 @@
 const API_BASE = 'https://newton.vercel.app/api/v2';
 
 const OPERATIONS = [
-  { id: 'simplify',  name: 'Simplify',   hint: 'Simplify an expression, e.g. 2^2+2(2)', example: '2^2+2(2)' },
-  { id: 'factor',    name: 'Factor',     hint: 'Factor a polynomial, e.g. x^2 + 2x', example: 'x^2 + 2x' },
-  { id: 'derive',    name: 'Derive',     hint: 'Differentiate with respect to x', example: 'x^2+2x' },
-  { id: 'integrate', name: 'Integrate',  hint: 'Integrate with respect to x (adds + C)', example: 'x^2+2x' },
-  { id: 'zeroes',    name: 'Find zeroes',hint: 'Find the roots of the expression', example: 'x^2+2x' },
-  { id: 'tangent',   name: 'Tangent line', hint: 'Tangent line to f(x) at the given x value', example: 'x^3', extras: 'tangent' },
-  { id: 'area',      name: 'Area under curve', hint: 'Definite integral between the two x values', example: 'x^3', extras: 'area' },
-  { id: 'cos',       name: 'Cosine',     hint: 'Cosine of a value, e.g. pi', example: 'pi' },
-  { id: 'sin',       name: 'Sine',       hint: 'Sine of a value, e.g. 0', example: '0' },
-  { id: 'tan',       name: 'Tangent',    hint: 'Tangent of a value, e.g. 0', example: '0' },
-  { id: 'arccos',    name: 'Arccos',     hint: 'Inverse cosine of a value', example: '1' },
-  { id: 'arcsin',    name: 'Arcsin',     hint: 'Inverse sine of a value', example: '0' },
-  { id: 'arctan',    name: 'Arctan',     hint: 'Inverse tangent of a value', example: '0' },
-  { id: 'abs',       name: 'Absolute value', hint: 'Absolute value, e.g. -1', example: '-1' },
-  { id: 'log',       name: 'Logarithm',  hint: 'Log of the expression in the given base', example: '8', extras: 'log' },
+  { id: 'simplify',  name: 'Simplify',   group: 'Algebra', hint: 'Simplify an expression, e.g. 2^2+2(2)', example: '2^2+2(2)' },
+  { id: 'factor',    name: 'Factor',     group: 'Algebra', hint: 'Factor a polynomial, e.g. x^2 + 2x', example: 'x^2 + 2x' },
+  { id: 'zeroes',    name: 'Find zeroes',group: 'Algebra', hint: 'Find the roots of the expression', example: 'x^2+2x' },
+  { id: 'derive',    name: 'Derive',     group: 'Calculus', hint: 'Differentiate with respect to x', example: 'x^2+2x' },
+  { id: 'integrate', name: 'Integrate',  group: 'Calculus', hint: 'Integrate with respect to x (adds + C)', example: 'x^2+2x' },
+  { id: 'tangent',   name: 'Tangent line', group: 'Calculus', hint: 'Tangent line to f(x) at the given x value', example: 'x^3', extras: 'tangent' },
+  { id: 'area',      name: 'Area under curve', group: 'Calculus', hint: 'Definite integral between the two x values', example: 'x^3', extras: 'area' },
+  { id: 'sin',       name: 'sin',        group: 'Trigonometry', hint: 'Sine of a value, e.g. 0', example: '0' },
+  { id: 'cos',       name: 'cos',        group: 'Trigonometry', hint: 'Cosine of a value, e.g. pi', example: 'pi' },
+  { id: 'tan',       name: 'tan',        group: 'Trigonometry', hint: 'Tangent of a value, e.g. 0', example: '0' },
+  { id: 'arcsin',    name: 'arcsin',     group: 'Trigonometry', hint: 'Inverse sine of a value', example: '0' },
+  { id: 'arccos',    name: 'arccos',     group: 'Trigonometry', hint: 'Inverse cosine of a value', example: '1' },
+  { id: 'arctan',    name: 'arctan',     group: 'Trigonometry', hint: 'Inverse tangent of a value', example: '0' },
+  { id: 'abs',       name: 'Absolute value', group: 'More', hint: 'Absolute value, e.g. -1', example: '-1' },
+  { id: 'log',       name: 'Logarithm',  group: 'More', hint: 'Log of the expression in the given base', example: '8', extras: 'log' },
 ];
+const GROUPS = ['Algebra', 'Calculus', 'Trigonometry', 'More'];
 
-const KEYPAD = ['x', '^', 'pi', 'e', 'sqrt(', 'sin(', 'cos(', 'tan(', 'log(', '(over)', '(', ')'];
+const KEYPAD = [
+  { show: 'x', ins: 'x' },
+  { show: '^', ins: '^' },
+  { show: 'π', ins: 'pi' },
+  { show: 'e', ins: 'e' },
+  { show: '√', ins: 'sqrt(' },
+  { show: 'sin', ins: 'sin(' },
+  { show: 'cos', ins: 'cos(' },
+  { show: 'tan', ins: 'tan(' },
+  { show: 'log', ins: 'log(' },
+  { show: '|x|', ins: 'abs(' },
+  { show: 'a⁄b', ins: '(over)' },
+  { show: '(', ins: '(' },
+  { show: ')', ins: ')' },
+];
 
 let currentOp = OPERATIONS[0];
 const $ = id => document.getElementById(id);
@@ -479,41 +709,81 @@ function updatePreview() {
 
 /* ---------- UI setup ---------- */
 
-const opsEl = $('ops');
-OPERATIONS.forEach(op => {
-  const b = document.createElement('button');
-  b.textContent = op.name;
-  b.dataset.id = op.id;
-  b.addEventListener('click', () => selectOp(op));
-  opsEl.appendChild(b);
+const opGroupsEl = $('op-groups');
+GROUPS.forEach(g => {
+  const wrap = document.createElement('div');
+  wrap.className = 'group';
+  const lbl = document.createElement('span');
+  lbl.className = 'grouplabel';
+  lbl.textContent = g;
+  wrap.appendChild(lbl);
+  const chips = document.createElement('div');
+  chips.className = 'chips';
+  OPERATIONS.filter(o => o.group === g).forEach(op => {
+    const b = document.createElement('button');
+    b.textContent = op.name;
+    b.dataset.id = op.id;
+    b.addEventListener('click', () => selectOp(op));
+    chips.appendChild(b);
+  });
+  wrap.appendChild(chips);
+  opGroupsEl.appendChild(wrap);
 });
 
 function selectOp(op) {
   currentOp = op;
-  document.querySelectorAll('.ops button').forEach(b =>
+  document.querySelectorAll('.chips button').forEach(b =>
     b.classList.toggle('active', b.dataset.id === op.id));
   document.querySelectorAll('.extras').forEach(e => e.classList.remove('visible'));
   if (op.extras) $('extras-' + op.extras).classList.add('visible');
   $('hint').textContent = op.hint;
   $('expr').placeholder = op.example;
+  $('example-btn').textContent = 'try: ' + op.example;
   updatePreview();
 }
+
+$('example-btn').addEventListener('click', () => {
+  $('expr').value = currentOp.example;
+  if (currentOp.extras === 'tangent' && !$('tangent-x').value) $('tangent-x').value = '2';
+  if (currentOp.extras === 'area') {
+    if (!$('area-from').value) $('area-from').value = '2';
+    if (!$('area-to').value) $('area-to').value = '4';
+  }
+  if (currentOp.extras === 'log' && !$('log-base').value) $('log-base').value = '2';
+  updatePreview();
+  $('expr').focus();
+});
 
 const keypadEl = $('keypad');
 KEYPAD.forEach(k => {
   const b = document.createElement('button');
-  b.textContent = k;
+  b.textContent = k.show;
   b.addEventListener('click', () => {
     const input = $('expr');
     const start = input.selectionStart ?? input.value.length;
     const end = input.selectionEnd ?? input.value.length;
-    input.value = input.value.slice(0, start) + k + input.value.slice(end);
+    input.value = input.value.slice(0, start) + k.ins + input.value.slice(end);
     input.focus();
-    input.selectionStart = input.selectionEnd = start + k.length;
+    input.selectionStart = input.selectionEnd = start + k.ins.length;
     updatePreview();
   });
   keypadEl.appendChild(b);
 });
+
+/* ---------- theme ---------- */
+
+function themeIcon() {
+  $('theme-toggle').innerHTML =
+    document.documentElement.getAttribute('data-theme') === 'dark' ? '&#9788;' : '&#9789;';
+}
+$('theme-toggle').addEventListener('click', () => {
+  const cur = document.documentElement.getAttribute('data-theme');
+  const nxt = cur === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', nxt);
+  localStorage.setItem('newton-theme', nxt);
+  themeIcon();
+});
+themeIcon();
 
 /* ---------- solving ---------- */
 
@@ -549,6 +819,8 @@ function combinedLatex(opId, exprRaw, extras, resultRaw) {
   return stmt + ' = ' + resLatex;
 }
 
+let currentItem = null;
+
 async function solve() {
   const btn = $('solve');
   let expression;
@@ -561,7 +833,8 @@ async function solve() {
   const exprRaw = $('expr').value.trim();
   const extras = currentExtrasLatex();
   btn.disabled = true;
-  btn.textContent = 'Solving…';
+  btn.classList.add('loading');
+  $('solve-label').textContent = 'Solving…';
   try {
     const url = `${API_BASE}/${currentOp.id}/${encodeURIComponent(expression)}`;
     const res = await fetch(url);
@@ -573,8 +846,16 @@ async function solve() {
       const item = {
         operation: data.operation,
         expression: data.expression,
-        result: data.result,
+        result: String(data.result),
         latex: combinedLatex(currentOp.id, exprRaw, extras, String(data.result)),
+        input: {
+          opId: currentOp.id,
+          expr: exprRaw,
+          tx: $('tangent-x').value,
+          af: $('area-from').value,
+          at: $('area-to').value,
+          base: $('log-base').value,
+        },
       };
       showResult(item);
       addHistory(item);
@@ -583,27 +864,34 @@ async function solve() {
     showError('Request failed: ' + e.message);
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Solve';
+    btn.classList.remove('loading');
+    $('solve-label').textContent = 'Solve';
   }
 }
 
 function showError(message) {
+  currentItem = null;
   const card = $('result-card');
+  card.classList.remove('visible');
+  void card.offsetWidth;
   card.classList.add('visible');
   $('result-meta').textContent = '';
   $('result-raw').textContent = '';
   const box = $('result-box');
   box.className = 'result-box err';
   box.textContent = message;
-  card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 function showResult(item) {
+  currentItem = item;
   const card = $('result-card');
+  card.classList.remove('visible');
+  void card.offsetWidth;
   card.classList.add('visible');
   const box = $('result-box');
   box.className = 'result-box ok';
   renderMath(box, item.latex, item.result, true);
+  $('result-raw').textContent = item.result;
   const meta = $('result-meta');
   meta.innerHTML = '';
   const label = document.createElement('span');
@@ -612,18 +900,49 @@ function showResult(item) {
   code.textContent = item.expression;
   meta.appendChild(label);
   meta.appendChild(code);
-  $('result-raw').textContent = 'raw: ' + item.result;
-  card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
-const historyItems = [];
-function addHistory(item) {
-  historyItems.unshift(item);
-  if (historyItems.length > 20) historyItems.pop();
-  const card = $('history-card');
-  card.style.display = 'block';
+function flashCopied(btn) {
+  const old = btn.textContent;
+  btn.textContent = 'Copied!';
+  setTimeout(() => { btn.textContent = old; }, 1200);
+}
+$('copy-raw').addEventListener('click', () => {
+  if (!currentItem) return;
+  navigator.clipboard.writeText(currentItem.result).then(() => flashCopied($('copy-raw')));
+});
+$('copy-latex').addEventListener('click', () => {
+  if (!currentItem) return;
+  navigator.clipboard.writeText(currentItem.latex || currentItem.result).then(() => flashCopied($('copy-latex')));
+});
+
+/* ---------- history ---------- */
+
+let historyItems = [];
+try { historyItems = JSON.parse(localStorage.getItem('newton-history') || '[]'); } catch (e) {}
+
+function persistHistory() {
+  try { localStorage.setItem('newton-history', JSON.stringify(historyItems)); } catch (e) {}
+}
+
+function restoreItem(h) {
+  const op = OPERATIONS.find(o => o.id === (h.input && h.input.opId)) || OPERATIONS[0];
+  selectOp(op);
+  if (h.input) {
+    $('expr').value = h.input.expr || '';
+    $('tangent-x').value = h.input.tx || '';
+    $('area-from').value = h.input.af || '';
+    $('area-to').value = h.input.at || '';
+    $('log-base').value = h.input.base || '';
+  }
+  updatePreview();
+  showResult(h);
+}
+
+function renderHistory() {
   const list = $('history');
   list.innerHTML = '';
+  $('history-empty').style.display = historyItems.length ? 'none' : 'block';
   historyItems.forEach(h => {
     const li = document.createElement('li');
     const op = document.createElement('span');
@@ -634,10 +953,25 @@ function addHistory(item) {
     renderMath(math, h.latex, h.expression + ' = ' + h.result, false);
     li.appendChild(op);
     li.appendChild(math);
-    li.addEventListener('click', () => showResult(h));
+    li.addEventListener('click', () => restoreItem(h));
     list.appendChild(li);
   });
 }
+
+function addHistory(item) {
+  historyItems.unshift(item);
+  if (historyItems.length > 20) historyItems.pop();
+  persistHistory();
+  renderHistory();
+}
+
+$('clear-history').addEventListener('click', () => {
+  historyItems = [];
+  persistHistory();
+  renderHistory();
+});
+
+/* ---------- wire up ---------- */
 
 $('solve').addEventListener('click', solve);
 document.querySelectorAll('input[type="text"]').forEach(input => {
@@ -646,6 +980,7 @@ document.querySelectorAll('input[type="text"]').forEach(input => {
 });
 
 selectOp(OPERATIONS[0]);
+renderHistory();
 </script>
 </body>
 </html>
