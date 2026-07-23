@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Newton Math Solver</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --text: #1a2233;
+    --muted: #6b7487;
+    --accent: #3b5bdb;
+    --accent-soft: #e7ecff;
+    --border: #dde3ef;
+    --result-bg: #f0f7f2;
+    --result-border: #b7dcc3;
+    --error-bg: #fdf0f0;
+    --error-border: #eebcbc;
+    --error-text: #a03030;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151d;
+      --card: #1b2029;
+      --text: #e8ecf4;
+      --muted: #9aa3b5;
+      --accent: #7b96ff;
+      --accent-soft: #26304a;
+      --border: #2c3442;
+      --result-bg: #1b2a20;
+      --result-border: #2f5540;
+      --error-bg: #2e1c1c;
+      --error-border: #5a3030;
+      --error-text: #ff9b9b;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 2rem 1rem 4rem;
+  }
+  .container { max-width: 680px; margin: 0 auto; }
+  header { text-align: center; margin-bottom: 1.5rem; }
+  header h1 { margin: 0 0 0.25rem; font-size: 1.7rem; }
+  header p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 1.25rem;
+    margin-bottom: 1rem;
+  }
+  label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.4rem; }
+  .ops {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(105px, 1fr));
+    gap: 0.4rem;
+    margin-bottom: 1.1rem;
+  }
+  .ops button {
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    border-radius: 8px;
+    padding: 0.45rem 0.3rem;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  .ops button:hover { border-color: var(--accent); }
+  .ops button.active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .field-row { display: flex; gap: 0.6rem; }
+  .field-row > div { flex: 1; }
+  input[type="text"] {
+    width: 100%;
+    padding: 0.65rem 0.75rem;
+    font-size: 1.05rem;
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--text);
+    outline: none;
+  }
+  input[type="text"]:focus { border-color: var(--accent); }
+  .hint { font-size: 0.8rem; color: var(--muted); margin: 0.45rem 0 0; line-height: 1.4; }
+  .extras { display: none; margin-top: 0.85rem; }
+  .extras.visible { display: flex; gap: 0.6rem; }
+  .extras > div { flex: 1; }
+  .preview {
+    display: none;
+    margin-top: 0.9rem;
+    padding: 0.8rem 1rem;
+    background: var(--bg);
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+    font-size: 1.15rem;
+    overflow-x: auto;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .preview.visible { display: flex; }
+  .preview .preview-label {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    flex-shrink: 0;
+  }
+  .solve {
+    margin-top: 1.1rem;
+    width: 100%;
+    padding: 0.75rem;
+    font-size: 1rem;
+    font-weight: 600;
+    color: #fff;
+    background: var(--accent);
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .solve:hover { filter: brightness(1.08); }
+  .solve:disabled { opacity: 0.6; cursor: wait; }
+  .keypad { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.85rem; }
+  .keypad button {
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 0.3rem 0.6rem;
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+  .keypad button:hover { border-color: var(--accent); }
+  #result-card { display: none; }
+  #result-card.visible { display: block; }
+  .result-box {
+    border-radius: 10px;
+    padding: 1.1rem 1.15rem;
+    font-size: 1.3rem;
+    overflow-x: auto;
+  }
+  .result-box.ok { background: var(--result-bg); border: 1px solid var(--result-border); }
+  .result-box.err { background: var(--error-bg); border: 1px solid var(--error-border); color: var(--error-text); font-size: 0.95rem; }
+  .result-raw {
+    margin-top: 0.55rem;
+    color: var(--muted);
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+    font-size: 0.8rem;
+  }
+  .result-meta { color: var(--muted); font-size: 0.85rem; margin-bottom: 0.5rem; }
+  .result-meta code { font-family: "SF Mono", Menlo, Consolas, monospace; }
+  #history-card h2 { margin: 0 0 0.6rem; font-size: 1rem; }
+  #history { list-style: none; margin: 0; padding: 0; }
+  #history li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.55rem 0.4rem;
+    border-top: 1px solid var(--border);
+    font-size: 0.95rem;
+    cursor: pointer;
+  }
+  #history li:hover { background: var(--accent-soft); border-radius: 6px; }
+  #history li .op {
+    color: var(--accent);
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    flex-shrink: 0;
+  }
+  #history li .math { overflow-x: auto; white-space: nowrap; }
+  footer { text-align: center; color: var(--muted); font-size: 0.8rem; margin-top: 1.5rem; }
+  footer a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>&#10743; Newton Math Solver</h1>
+    <p>Symbolic math powered by the Newton API &middot; typeset with KaTeX</p>
+  </header>
+
+  <div class="card">
+    <label>Operation</label>
+    <div class="ops" id="ops"></div>
+
+    <div class="field-row">
+      <div>
+        <label for="expr" id="expr-label">Expression</label>
+        <input type="text" id="expr" placeholder="x^2 + 2x" autocomplete="off" spellcheck="false">
+      </div>
+    </div>
+
+    <div class="extras" id="extras-tangent">
+      <div>
+        <label for="tangent-x">x value</label>
+        <input type="text" id="tangent-x" placeholder="2" autocomplete="off">
+      </div>
+    </div>
+    <div class="extras" id="extras-area">
+      <div>
+        <label for="area-from">From x</label>
+        <input type="text" id="area-from" placeholder="2" autocomplete="off">
+      </div>
+      <div>
+        <label for="area-to">To x</label>
+        <input type="text" id="area-to" placeholder="4" autocomplete="off">
+      </div>
+    </div>
+    <div class="extras" id="extras-log">
+      <div>
+        <label for="log-base">Base</label>
+        <input type="text" id="log-base" placeholder="2" autocomplete="off">
+      </div>
+    </div>
+
+    <div class="preview" id="preview">
+      <span class="preview-label">Preview</span>
+      <span id="preview-math"></span>
+    </div>
+
+    <p class="hint" id="hint"></p>
+
+    <div class="keypad" id="keypad"></div>
+
+    <button class="solve" id="solve">Solve</button>
+  </div>
+
+  <div class="card" id="result-card">
+    <div class="result-meta" id="result-meta"></div>
+    <div class="result-box" id="result-box"></div>
+    <div class="result-raw" id="result-raw"></div>
+  </div>
+
+  <div class="card" id="history-card" style="display:none">
+    <h2>History</h2>
+    <ul id="history"></ul>
+  </div>
+
+  <footer>
+    Powered by <a href="https://github.com/aunyks/newton-api" target="_blank" rel="noopener">newton-api</a> &middot; fractions: use <code>(over)</code> or <code>/</code>, e.g. <code>2(over)4</code>
+  </footer>
+</div>
+
+<script>
+const API_BASE = 'https://newton.vercel.app/api/v2';
+
+const OPERATIONS = [
+  { id: 'simplify',  name: 'Simplify',   hint: 'Simplify an expression, e.g. 2^2+2(2)', example: '2^2+2(2)' },
+  { id: 'factor',    name: 'Factor',     hint: 'Factor a polynomial, e.g. x^2 + 2x', example: 'x^2 + 2x' },
+  { id: 'derive',    name: 'Derive',     hint: 'Differentiate with respect to x', example: 'x^2+2x' },
+  { id: 'integrate', name: 'Integrate',  hint: 'Integrate with respect to x (adds + C)', example: 'x^2+2x' },
+  { id: 'zeroes',    name: 'Find zeroes',hint: 'Find the roots of the expression', example: 'x^2+2x' },
+  { id: 'tangent',   name: 'Tangent line', hint: 'Tangent line to f(x) at the given x value', example: 'x^3', extras: 'tangent' },
+  { id: 'area',      name: 'Area under curve', hint: 'Definite integral between the two x values', example: 'x^3', extras: 'area' },
+  { id: 'cos',       name: 'Cosine',     hint: 'Cosine of a value, e.g. pi', example: 'pi' },
+  { id: 'sin',       name: 'Sine',       hint: 'Sine of a value, e.g. 0', example: '0' },
+  { id: 'tan',       name: 'Tangent',    hint: 'Tangent of a value, e.g. 0', example: '0' },
+  { id: 'arccos',    name: 'Arccos',     hint: 'Inverse cosine of a value', example: '1' },
+  { id: 'arcsin',    name: 'Arcsin',     hint: 'Inverse sine of a value', example: '0' },
+  { id: 'arctan',    name: 'Arctan',     hint: 'Inverse tangent of a value', example: '0' },
+  { id: 'abs',       name: 'Absolute value', hint: 'Absolute value, e.g. -1', example: '-1' },
+  { id: 'log',       name: 'Logarithm',  hint: 'Log of the expression in the given base', example: '8', extras: 'log' },
+];
+
+const KEYPAD = ['x', '^', 'pi', 'e', 'sqrt(', 'sin(', 'cos(', 'tan(', 'log(', '(over)', '(', ')'];
+
+let currentOp = OPERATIONS[0];
+const $ = id => document.getElementById(id);
+
+/* ---------- plain-math -> LaTeX converter ---------- */
+
+const FUNCS = ['arcsin', 'arccos', 'arctan', 'sqrt', 'abs', 'log', 'ln', 'sin', 'cos', 'tan'];
+const NAMES = ['theta', 'pi'].concat(FUNCS).sort((a, b) => b.length - a.length);
+
+function tokenize(str) {
+  const tokens = [];
+  let i = 0;
+  const isDigit = c => c >= '0' && c <= '9';
+  const isLetter = c => /[a-zA-Z]/.test(c);
+  while (i < str.length) {
+    const c = str[i];
+    if (c === ' ' || c === '\t') { i++; continue; }
+    if (isDigit(c) || (c === '.' && isDigit(str[i + 1]))) {
+      let j = i + 1;
+      while (j < str.length && /[\d.]/.test(str[j])) j++;
+      tokens.push({ t: 'num', v: str.slice(i, j) });
+      i = j;
+      continue;
+    }
+    if (isLetter(c)) {
+      let j = i + 1;
+      while (j < str.length && isLetter(str[j])) j++;
+      let run = str.slice(i, j);
+      while (run.length) {
+        const name = NAMES.find(n => run.startsWith(n));
+        if (name) {
+          tokens.push({ t: FUNCS.includes(name) ? 'func' : 'var', v: name });
+          run = run.slice(name.length);
+        } else {
+          tokens.push({ t: 'var', v: run[0] });
+          run = run.slice(1);
+        }
+      }
+      i = j;
+      continue;
+    }
+    if ('+-*/^(),[]'.includes(c)) { tokens.push({ t: c }); i++; continue; }
+    throw new Error('unsupported character: ' + c);
+  }
+  return tokens;
+}
+
+function parseToLatex(tokens) {
+  let pos = 0;
+  const peek = () => tokens[pos];
+  const next = () => tokens[pos++];
+
+  function expr() {
+    let out = term();
+    while (peek() && (peek().t === '+' || peek().t === '-')) {
+      const op = next().t;
+      const rhs = term();
+      if (op === '+' && rhs.startsWith('-')) out += ' - ' + rhs.slice(1);
+      else out += ' ' + op + ' ' + rhs;
+    }
+    return out;
+  }
+
+  function term() {
+    const parts = [factor()];
+    while (peek()) {
+      const p = peek();
+      if (p.t === '*') { next(); parts.push(factor()); }
+      else if (p.t === '/') {
+        next();
+        parts[parts.length - 1] = '\\frac{' + parts[parts.length - 1] + '}{' + factor() + '}';
+      }
+      else if (p.t === 'num' || p.t === 'var' || p.t === 'func' || p.t === '(' || p.t === '[') {
+        parts.push(factor());
+      }
+      else break;
+    }
+    return parts.join(' ');
+  }
+
+  function factor() {
+    if (peek() && peek().t === '-') { next(); return '-' + factor(); }
+    if (peek() && peek().t === '+') { next(); return factor(); }
+    return power();
+  }
+
+  function power() {
+    const base = atom();
+    if (peek() && peek().t === '^') {
+      next();
+      return base + '^{' + factor() + '}';
+    }
+    return base;
+  }
+
+  function expect(t) {
+    const tk = next();
+    if (!tk || tk.t !== t) throw new Error('expected ' + t);
+  }
+
+  function atom() {
+    const tk = next();
+    if (!tk) throw new Error('unexpected end of expression');
+    if (tk.t === 'num') return tk.v;
+    if (tk.t === 'var') {
+      if (tk.v === 'pi') return '\\pi';
+      if (tk.v === 'theta') return '\\theta';
+      return tk.v;
+    }
+    if (tk.t === 'func') {
+      let arg;
+      if (peek() && peek().t === '(') { next(); arg = expr(); expect(')'); }
+      else arg = factor();
+      switch (tk.v) {
+        case 'sqrt': return '\\sqrt{' + arg + '}';
+        case 'abs':  return '\\left|' + arg + '\\right|';
+        case 'log':  return '\\log\\left(' + arg + '\\right)';
+        case 'ln':   return '\\ln\\left(' + arg + '\\right)';
+        default:     return '\\' + tk.v + '\\left(' + arg + '\\right)';
+      }
+    }
+    if (tk.t === '(') { const inner = expr(); expect(')'); return '\\left(' + inner + '\\right)'; }
+    if (tk.t === '[') {
+      const items = [expr()];
+      while (peek() && peek().t === ',') { next(); items.push(expr()); }
+      expect(']');
+      return '\\left[' + items.join(',\\ ') + '\\right]';
+    }
+    throw new Error('unexpected token: ' + tk.t);
+  }
+
+  const items = [expr()];
+  while (peek() && peek().t === ',') { next(); items.push(expr()); }
+  if (pos < tokens.length) throw new Error('unexpected trailing input');
+  return items.join(',\\ ');
+}
+
+function toLatex(str) {
+  return parseToLatex(tokenize(str.replace(/\(over\)/g, '/')));
+}
+
+function renderMath(el, latex, fallbackText, displayMode) {
+  el.innerHTML = '';
+  if (window.katex && latex != null) {
+    try {
+      katex.render(latex, el, { throwOnError: true, displayMode: !!displayMode });
+      return true;
+    } catch (e) { /* fall through */ }
+  }
+  el.textContent = fallbackText != null ? fallbackText : (latex || '');
+  return false;
+}
+
+/* ---------- statement builders ---------- */
+
+function statementLatex(opId, exprLatex, extras) {
+  switch (opId) {
+    case 'derive':    return '\\frac{d}{dx}\\left[' + exprLatex + '\\right]';
+    case 'integrate': return '\\int ' + exprLatex + ' \\,dx';
+    case 'zeroes':    return exprLatex + ' = 0';
+    case 'tangent':   return exprLatex + (extras.x ? '\\quad \\text{at } x = ' + extras.x : '');
+    case 'area':      return '\\int_{' + (extras.from || '?') + '}^{' + (extras.to || '?') + '} ' + exprLatex + ' \\,dx';
+    case 'cos': case 'sin': case 'tan':
+    case 'arccos': case 'arcsin': case 'arctan':
+      return '\\' + opId + '\\left(' + exprLatex + '\\right)';
+    case 'abs':       return '\\left|' + exprLatex + '\\right|';
+    case 'log':       return '\\log_{' + (extras.base || '?') + '}\\left(' + exprLatex + '\\right)';
+    default:          return exprLatex;
+  }
+}
+
+function currentExtrasLatex() {
+  const out = {};
+  const grab = (id) => {
+    const v = $(id).value.trim();
+    if (!v) return null;
+    try { return toLatex(v); } catch (e) { return v; }
+  };
+  if (currentOp.extras === 'tangent') out.x = grab('tangent-x');
+  if (currentOp.extras === 'area') { out.from = grab('area-from'); out.to = grab('area-to'); }
+  if (currentOp.extras === 'log') out.base = grab('log-base');
+  return out;
+}
+
+function updatePreview() {
+  const raw = $('expr').value.trim();
+  const box = $('preview');
+  if (!raw) { box.classList.remove('visible'); return; }
+  box.classList.add('visible');
+  let latex = null;
+  try {
+    latex = statementLatex(currentOp.id, toLatex(raw), currentExtrasLatex());
+  } catch (e) { /* leave null -> raw fallback */ }
+  renderMath($('preview-math'), latex, raw, false);
+}
+
+/* ---------- UI setup ---------- */
+
+const opsEl = $('ops');
+OPERATIONS.forEach(op => {
+  const b = document.createElement('button');
+  b.textContent = op.name;
+  b.dataset.id = op.id;
+  b.addEventListener('click', () => selectOp(op));
+  opsEl.appendChild(b);
+});
+
+function selectOp(op) {
+  currentOp = op;
+  document.querySelectorAll('.ops button').forEach(b =>
+    b.classList.toggle('active', b.dataset.id === op.id));
+  document.querySelectorAll('.extras').forEach(e => e.classList.remove('visible'));
+  if (op.extras) $('extras-' + op.extras).classList.add('visible');
+  $('hint').textContent = op.hint;
+  $('expr').placeholder = op.example;
+  updatePreview();
+}
+
+const keypadEl = $('keypad');
+KEYPAD.forEach(k => {
+  const b = document.createElement('button');
+  b.textContent = k;
+  b.addEventListener('click', () => {
+    const input = $('expr');
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? input.value.length;
+    input.value = input.value.slice(0, start) + k + input.value.slice(end);
+    input.focus();
+    input.selectionStart = input.selectionEnd = start + k.length;
+    updatePreview();
+  });
+  keypadEl.appendChild(b);
+});
+
+/* ---------- solving ---------- */
+
+function buildExpression() {
+  const expr = $('expr').value.trim();
+  if (!expr) throw new Error('Enter an expression first.');
+  if (currentOp.extras === 'tangent') {
+    const x = $('tangent-x').value.trim();
+    if (!x) throw new Error('Enter the x value for the tangent line.');
+    return `${x}|${expr}`;
+  }
+  if (currentOp.extras === 'area') {
+    const from = $('area-from').value.trim();
+    const to = $('area-to').value.trim();
+    if (!from || !to) throw new Error('Enter both x bounds for the area.');
+    return `${from}:${to}|${expr}`;
+  }
+  if (currentOp.extras === 'log') {
+    const base = $('log-base').value.trim();
+    if (!base) throw new Error('Enter the logarithm base.');
+    return `${base}|${expr}`;
+  }
+  return expr;
+}
+
+function combinedLatex(opId, exprRaw, extras, resultRaw) {
+  let exprLatex, resLatex;
+  try { exprLatex = toLatex(exprRaw); } catch (e) { return null; }
+  try { resLatex = toLatex(resultRaw); } catch (e) { return null; }
+  const stmt = statementLatex(opId, exprLatex, extras);
+  if (opId === 'zeroes') return stmt + ' \\;\\Longrightarrow\\; x = ' + resLatex;
+  if (opId === 'tangent') return stmt + ' \\;\\Longrightarrow\\; y = ' + resLatex;
+  return stmt + ' = ' + resLatex;
+}
+
+async function solve() {
+  const btn = $('solve');
+  let expression;
+  try {
+    expression = buildExpression();
+  } catch (e) {
+    showError(e.message);
+    return;
+  }
+  const exprRaw = $('expr').value.trim();
+  const extras = currentExtrasLatex();
+  btn.disabled = true;
+  btn.textContent = 'Solving…';
+  try {
+    const url = `${API_BASE}/${currentOp.id}/${encodeURIComponent(expression)}`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`API returned ${res.status}`);
+    const data = await res.json();
+    if (data.error || data.result == null) {
+      showError(data.error || 'The API could not solve that expression. Check the syntax and try again.');
+    } else {
+      const item = {
+        operation: data.operation,
+        expression: data.expression,
+        result: data.result,
+        latex: combinedLatex(currentOp.id, exprRaw, extras, String(data.result)),
+      };
+      showResult(item);
+      addHistory(item);
+    }
+  } catch (e) {
+    showError('Request failed: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Solve';
+  }
+}
+
+function showError(message) {
+  const card = $('result-card');
+  card.classList.add('visible');
+  $('result-meta').textContent = '';
+  $('result-raw').textContent = '';
+  const box = $('result-box');
+  box.className = 'result-box err';
+  box.textContent = message;
+  card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function showResult(item) {
+  const card = $('result-card');
+  card.classList.add('visible');
+  const box = $('result-box');
+  box.className = 'result-box ok';
+  renderMath(box, item.latex, item.result, true);
+  const meta = $('result-meta');
+  meta.innerHTML = '';
+  const label = document.createElement('span');
+  label.textContent = item.operation + ' of ';
+  const code = document.createElement('code');
+  code.textContent = item.expression;
+  meta.appendChild(label);
+  meta.appendChild(code);
+  $('result-raw').textContent = 'raw: ' + item.result;
+  card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+const historyItems = [];
+function addHistory(item) {
+  historyItems.unshift(item);
+  if (historyItems.length > 20) historyItems.pop();
+  const card = $('history-card');
+  card.style.display = 'block';
+  const list = $('history');
+  list.innerHTML = '';
+  historyItems.forEach(h => {
+    const li = document.createElement('li');
+    const op = document.createElement('span');
+    op.className = 'op';
+    op.textContent = h.operation;
+    const math = document.createElement('span');
+    math.className = 'math';
+    renderMath(math, h.latex, h.expression + ' = ' + h.result, false);
+    li.appendChild(op);
+    li.appendChild(math);
+    li.addEventListener('click', () => showResult(h));
+    list.appendChild(li);
+  });
+}
+
+$('solve').addEventListener('click', solve);
+document.querySelectorAll('input[type="text"]').forEach(input => {
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') solve(); });
+  input.addEventListener('input', updatePreview);
+});
+
+selectOp(OPERATIONS[0]);
+</script>
+</body>
+</html>
