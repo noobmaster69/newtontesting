@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Newton — Symbolic Math Solver</title>
+<meta name="description" content="Solve, typeset, and graph symbolic math — derivatives, integrals, roots, tangent lines, and more, powered by the Newton API and KaTeX.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%236d5df0'/%3E%3Ctext x='32' y='46' font-size='40' text-anchor='middle' fill='white' font-family='Georgia, serif'%3E%E2%88%AB%3C/text%3E%3C/svg%3E">
 <script>
   (function () {
     var t = localStorage.getItem('newton-theme');
@@ -37,6 +39,12 @@
     --err-text: #a03030;
     --shadow: 0 12px 32px rgba(23, 28, 46, 0.08);
     --shadow-btn: 0 6px 18px rgba(76, 102, 245, 0.35);
+    --plot-1: #4c66f5;
+    --plot-2: #16a34a;
+    --plot-3: #f59e0b;
+    --plot-pt: #ef4444;
+    --plot-grid: #e7eaf3;
+    --plot-axis: #b9c0d4;
   }
   [data-theme="dark"] {
     --bg: #0b0e18;
@@ -58,6 +66,12 @@
     --err-text: #ff9b9b;
     --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
     --shadow-btn: 0 6px 20px rgba(124, 147, 255, 0.28);
+    --plot-1: #8ea2ff;
+    --plot-2: #4ade80;
+    --plot-3: #fbbf24;
+    --plot-pt: #f87171;
+    --plot-grid: #1d2438;
+    --plot-axis: #3a4460;
   }
 
   * { box-sizing: border-box; }
@@ -285,20 +299,20 @@
   #result-card { display: none; }
   #result-card.visible { display: block; animation: pop 0.28s ease; }
   @keyframes pop { from { opacity: 0; transform: translateY(8px); } }
-  .result-head {
+  .card-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.6rem;
     margin-bottom: 0.7rem;
   }
-  .result-head h2 {
+  .card-head h2 {
     margin: 0;
     font-family: "Space Grotesk", sans-serif;
     font-size: 1.05rem;
     font-weight: 600;
   }
-  .copy-row { display: flex; gap: 0.4rem; }
+  .copy-row { display: flex; gap: 0.4rem; flex-wrap: wrap; justify-content: flex-end; }
   .copy-btn {
     border: 1px solid var(--border);
     background: var(--chip-bg);
@@ -328,20 +342,34 @@
   .result-meta { color: var(--muted); font-size: 0.83rem; margin-top: 0.35rem; }
   .result-meta code { font-family: "JetBrains Mono", monospace; }
 
-  /* ---------- history ---------- */
-  .history-head {
+  /* ---------- graph ---------- */
+  #graph-card { display: none; }
+  #graph-card.visible { display: block; animation: pop 0.28s ease; }
+  #graph-canvas {
+    width: 100%;
+    height: 280px;
+    display: block;
+    border-radius: 12px;
+    background: var(--input-bg);
+    border: 1px solid var(--border);
+    cursor: grab;
+    touch-action: none;
+  }
+  #graph-canvas.panning { cursor: grabbing; }
+  .legend {
     display: flex;
+    flex-wrap: wrap;
+    gap: 0.9rem;
+    margin-top: 0.65rem;
+    font-size: 0.8rem;
+    color: var(--muted);
     align-items: center;
-    justify-content: space-between;
-    margin-bottom: 0.6rem;
   }
-  .history-head h2 {
-    margin: 0;
-    font-family: "Space Grotesk", sans-serif;
-    font-size: 1.05rem;
-    font-weight: 600;
-  }
-  #clear-history {
+  .legend .key { display: flex; align-items: center; gap: 0.38rem; }
+  .legend .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .legend .swatch { width: 14px; height: 10px; border-radius: 3px; display: inline-block; }
+  .graph-note { color: var(--muted); font-size: 0.75rem; margin-top: 0.4rem; }
+  .ghost-btn {
     border: none;
     background: none;
     color: var(--muted);
@@ -349,7 +377,9 @@
     cursor: pointer;
     padding: 0.2rem 0.3rem;
   }
-  #clear-history:hover { color: var(--err-text); }
+  .ghost-btn:hover { color: var(--accent); }
+
+  /* ---------- history ---------- */
   #history { list-style: none; margin: 0; padding: 0; }
   #history li {
     display: flex;
@@ -376,11 +406,21 @@
   }
   #history li .math { overflow-x: auto; white-space: nowrap; }
   .empty { color: var(--muted); font-size: 0.85rem; padding: 0.4rem 0.2rem; }
+  #clear-history:hover { color: var(--err-text); }
 
   footer { text-align: center; color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
   footer a { color: var(--accent); text-decoration: none; }
   footer a:hover { text-decoration: underline; }
   footer code { font-family: "JetBrains Mono", monospace; font-size: 0.75rem; }
+  kbd {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.72rem;
+    border: 1px solid var(--border);
+    border-bottom-width: 2px;
+    border-radius: 5px;
+    padding: 0.05rem 0.35rem;
+    background: var(--chip-bg);
+  }
 </style>
 </head>
 <body>
@@ -390,7 +430,7 @@
       <div class="mark">&int;</div>
       <div>
         <h1>Newton</h1>
-        <p>Symbolic math solver &middot; typeset with KaTeX</p>
+        <p>Solve &middot; typeset &middot; graph</p>
       </div>
     </div>
     <button class="theme-btn" id="theme-toggle" title="Toggle theme">&#9789;</button>
@@ -445,11 +485,12 @@
 
     <div>
       <div class="card" id="result-card">
-        <div class="result-head">
+        <div class="card-head">
           <h2>Result</h2>
           <div class="copy-row">
             <button class="copy-btn" id="copy-raw">Copy result</button>
             <button class="copy-btn" id="copy-latex">Copy LaTeX</button>
+            <button class="copy-btn" id="copy-link">Copy link</button>
           </div>
         </div>
         <div class="result-box" id="result-box"></div>
@@ -457,10 +498,20 @@
         <div class="result-meta" id="result-meta"></div>
       </div>
 
+      <div class="card" id="graph-card">
+        <div class="card-head">
+          <h2>Graph</h2>
+          <button class="ghost-btn" id="graph-reset">Reset view</button>
+        </div>
+        <canvas id="graph-canvas"></canvas>
+        <div class="legend" id="graph-legend"></div>
+        <div class="graph-note">Drag to pan &middot; scroll to zoom &middot; double-click to reset</div>
+      </div>
+
       <div class="card" id="history-card">
-        <div class="history-head">
+        <div class="card-head">
           <h2>History</h2>
-          <button id="clear-history" title="Clear history">Clear</button>
+          <button class="ghost-btn" id="clear-history" title="Clear history">Clear</button>
         </div>
         <ul id="history"></ul>
         <div class="empty" id="history-empty">Solved equations will appear here.</div>
@@ -471,6 +522,7 @@
   <footer>
     Powered by <a href="https://github.com/aunyks/newton-api" target="_blank" rel="noopener">newton-api</a>
     &middot; fractions: <code>(over)</code> or <code>/</code> &middot; constants: <code>pi</code>, <code>e</code>
+    &middot; press <kbd>/</kbd> to type an expression
   </footer>
 </div>
 
@@ -485,7 +537,7 @@ const OPERATIONS = [
   { id: 'integrate', name: 'Integrate',  group: 'Calculus', hint: 'Integrate with respect to x (adds + C)', example: 'x^2+2x' },
   { id: 'tangent',   name: 'Tangent line', group: 'Calculus', hint: 'Tangent line to f(x) at the given x value', example: 'x^3', extras: 'tangent' },
   { id: 'area',      name: 'Area under curve', group: 'Calculus', hint: 'Definite integral between the two x values', example: 'x^3', extras: 'area' },
-  { id: 'sin',       name: 'sin',        group: 'Trigonometry', hint: 'Sine of a value, e.g. 0', example: '0' },
+  { id: 'sin',       name: 'sin',        group: 'Trigonometry', hint: 'Sine of a value — try sin(x) with Simplify to graph it', example: 'pi(over)2' },
   { id: 'cos',       name: 'cos',        group: 'Trigonometry', hint: 'Cosine of a value, e.g. pi', example: 'pi' },
   { id: 'tan',       name: 'tan',        group: 'Trigonometry', hint: 'Tangent of a value, e.g. 0', example: '0' },
   { id: 'arcsin',    name: 'arcsin',     group: 'Trigonometry', hint: 'Inverse sine of a value', example: '0' },
@@ -515,7 +567,9 @@ const KEYPAD = [
 let currentOp = OPERATIONS[0];
 const $ = id => document.getElementById(id);
 
-/* ---------- plain-math -> LaTeX converter ---------- */
+/* ==================================================================
+   Expression parsing: shared tokenizer, LaTeX emitter, JS compiler
+   ================================================================== */
 
 const FUNCS = ['arcsin', 'arccos', 'arctan', 'sqrt', 'abs', 'log', 'ln', 'sin', 'cos', 'tan'];
 const NAMES = ['theta', 'pi'].concat(FUNCS).sort((a, b) => b.length - a.length);
@@ -652,6 +706,104 @@ function toLatex(str) {
   return parseToLatex(tokenize(str.replace(/\(over\)/g, '/')));
 }
 
+/* ---- compile a plain-math string into a JS function of x ---- */
+
+const FUNC_JS = {
+  sin: Math.sin, cos: Math.cos, tan: Math.tan,
+  arcsin: Math.asin, arccos: Math.acos, arctan: Math.atan,
+  sqrt: Math.sqrt, abs: Math.abs, log: Math.log, ln: Math.log,
+};
+
+function parseToFn(tokens) {
+  let pos = 0;
+  let usesX = false;
+  const peek = () => tokens[pos];
+  const next = () => tokens[pos++];
+
+  function expr() {
+    let f = term();
+    while (peek() && (peek().t === '+' || peek().t === '-')) {
+      const op = next().t;
+      const g = term(), h = f;
+      f = op === '+' ? (x => h(x) + g(x)) : (x => h(x) - g(x));
+    }
+    return f;
+  }
+
+  function term() {
+    let f = factor();
+    while (peek()) {
+      const p = peek();
+      if (p.t === '*') { next(); const g = factor(), h = f; f = x => h(x) * g(x); }
+      else if (p.t === '/') { next(); const g = factor(), h = f; f = x => h(x) / g(x); }
+      else if (p.t === 'num' || p.t === 'var' || p.t === 'func' || p.t === '(') {
+        const g = factor(), h = f;
+        f = x => h(x) * g(x);
+      }
+      else break;
+    }
+    return f;
+  }
+
+  function factor() {
+    if (peek() && peek().t === '-') { next(); const g = factor(); return x => -g(x); }
+    if (peek() && peek().t === '+') { next(); return factor(); }
+    return power();
+  }
+
+  function power() {
+    const base = atom();
+    if (peek() && peek().t === '^') {
+      next();
+      const exp = factor();
+      return x => Math.pow(base(x), exp(x));
+    }
+    return base;
+  }
+
+  function expect(t) {
+    const tk = next();
+    if (!tk || tk.t !== t) throw new Error('expected ' + t);
+  }
+
+  function atom() {
+    const tk = next();
+    if (!tk) throw new Error('unexpected end');
+    if (tk.t === 'num') { const v = parseFloat(tk.v); return () => v; }
+    if (tk.t === 'var') {
+      if (tk.v === 'x') { usesX = true; return x => x; }
+      if (tk.v === 'pi') return () => Math.PI;
+      if (tk.v === 'e') return () => Math.E;
+      if (tk.v === 'C') return () => 0;
+      throw new Error('unknown variable: ' + tk.v);
+    }
+    if (tk.t === 'func') {
+      const fn = FUNC_JS[tk.v];
+      let arg;
+      if (peek() && peek().t === '(') { next(); arg = expr(); expect(')'); }
+      else arg = factor();
+      return x => fn(arg(x));
+    }
+    if (tk.t === '(') { const inner = expr(); expect(')'); return inner; }
+    throw new Error('unexpected token: ' + tk.t);
+  }
+
+  const f = expr();
+  if (pos < tokens.length) throw new Error('unexpected trailing input');
+  return { fn: f, usesX };
+}
+
+function compile(str) {
+  return parseToFn(tokenize(str.replace(/\(over\)/g, '/').replace(/[\[\]]/g, '')));
+}
+
+function evalConst(str) {
+  const c = compile(str);
+  const v = c.fn(0);
+  if (!isFinite(v)) throw new Error('not a finite constant');
+  return v;
+}
+
 function renderMath(el, latex, fallbackText, displayMode) {
   el.innerHTML = '';
   if (window.katex && latex != null) {
@@ -707,7 +859,322 @@ function updatePreview() {
   renderMath($('preview-math'), latex, raw, false);
 }
 
-/* ---------- UI setup ---------- */
+/* ==================================================================
+   Graphing
+   ================================================================== */
+
+const graph = {
+  spec: null,          // { curves:[{fn,label,colorVar}], points:[{x,y}], shade:{fn,a,b}, areaValue, xrange:[a,b] }
+  view: null,          // { xmin,xmax,ymin,ymax }
+};
+
+function cssVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+function buildSpec(item) {
+  let f;
+  try { f = compile(item.input.expr); } catch (e) { return null; }
+  const spec = {
+    curves: [{ fn: f.fn, label: 'f(x)', colorVar: '--plot-1' }],
+    points: [],
+    shade: null,
+    areaValue: null,
+    xrange: [-10, 10],
+  };
+  const op = item.input.opId;
+  try {
+    if (op === 'derive') {
+      const g = compile(item.result);
+      spec.curves.push({ fn: g.fn, label: "f′(x)", colorVar: '--plot-2' });
+    } else if (op === 'integrate') {
+      const g = compile(item.result);
+      spec.curves.push({ fn: g.fn, label: 'F(x), C = 0', colorVar: '--plot-2' });
+    } else if (op === 'tangent') {
+      const g = compile(item.result);
+      const x0 = evalConst(item.input.tx);
+      spec.curves.push({ fn: g.fn, label: 'tangent', colorVar: '--plot-3' });
+      spec.points.push({ x: x0, y: f.fn(x0) });
+      spec.xrange = [x0 - 6, x0 + 6];
+    } else if (op === 'zeroes') {
+      String(item.result).split(',').forEach(s => {
+        try { spec.points.push({ x: evalConst(s), y: 0 }); } catch (e) {}
+      });
+      if (spec.points.length) {
+        const xs = spec.points.map(p => p.x);
+        const lo = Math.min(...xs), hi = Math.max(...xs);
+        const pad = Math.max(3, (hi - lo) * 0.8);
+        spec.xrange = [lo - pad, hi + pad];
+      }
+    } else if (op === 'area') {
+      const a = evalConst(item.input.af), b = evalConst(item.input.at);
+      spec.shade = { fn: f.fn, a: Math.min(a, b), b: Math.max(a, b) };
+      spec.areaValue = item.result;
+      const w = Math.max(spec.shade.b - spec.shade.a, 1);
+      spec.xrange = [spec.shade.a - w * 0.6, spec.shade.b + w * 0.6];
+    }
+  } catch (e) { /* keep what we have */ }
+  return spec;
+}
+
+function sampleFinite(fn, xmin, xmax, n) {
+  const vals = [];
+  for (let i = 0; i < n; i++) {
+    const x = xmin + (i / (n - 1)) * (xmax - xmin);
+    let y;
+    try { y = fn(x); } catch (e) { y = NaN; }
+    if (isFinite(y) && Math.abs(y) < 1e6) vals.push(y);
+  }
+  return vals;
+}
+
+function autoView(spec) {
+  const [xmin, xmax] = spec.xrange;
+  let vals = [];
+  spec.curves.forEach(c => { vals = vals.concat(sampleFinite(c.fn, xmin, xmax, 300)); });
+  spec.points.forEach(p => vals.push(p.y));
+  if (!vals.length) return { xmin, xmax, ymin: -5, ymax: 5 };
+  vals.sort((a, b) => a - b);
+  let lo = vals[Math.floor(vals.length * 0.04)];
+  let hi = vals[Math.ceil(vals.length * 0.96) - 1];
+  if (!isFinite(lo)) lo = -5;
+  if (!isFinite(hi)) hi = 5;
+  if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
+  // keep the x-axis in view when it's nearby
+  const span = hi - lo;
+  if (lo > 0 && lo < span) lo = 0;
+  if (hi < 0 && -hi < span) hi = 0;
+  const pad = (hi - lo) * 0.12;
+  return { xmin, xmax, ymin: lo - pad, ymax: hi + pad };
+}
+
+function niceStep(range, target) {
+  const rough = range / target;
+  const mag = Math.pow(10, Math.floor(Math.log10(rough)));
+  for (const m of [1, 2, 5, 10]) {
+    if (rough <= m * mag) return m * mag;
+  }
+  return 10 * mag;
+}
+
+function fmtTick(v) {
+  if (Math.abs(v) < 1e-10) return '0';
+  const a = Math.abs(v);
+  if (a >= 10000 || a < 0.001) return v.toExponential(0);
+  return parseFloat(v.toPrecision(4)).toString();
+}
+
+function drawGraph() {
+  const card = $('graph-card');
+  if (!graph.spec || !graph.view) { card.classList.remove('visible'); return; }
+  card.classList.add('visible');
+
+  const canvas = $('graph-canvas');
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth || 600;
+  const h = canvas.clientHeight || 280;
+  canvas.width = w * dpr;
+  canvas.height = h * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  const { xmin, xmax, ymin, ymax } = graph.view;
+  const X = x => ((x - xmin) / (xmax - xmin)) * w;
+  const Y = y => h - ((y - ymin) / (ymax - ymin)) * h;
+
+  const gridCol = cssVar('--plot-grid');
+  const axisCol = cssVar('--plot-axis');
+  const textCol = cssVar('--muted');
+
+  // grid + ticks
+  ctx.lineWidth = 1;
+  ctx.font = '10px "JetBrains Mono", monospace';
+  ctx.fillStyle = textCol;
+  const xstep = niceStep(xmax - xmin, 8);
+  const ystep = niceStep(ymax - ymin, 6);
+  ctx.strokeStyle = gridCol;
+  for (let gx = Math.ceil(xmin / xstep) * xstep; gx <= xmax; gx += xstep) {
+    const px = X(gx);
+    ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, h); ctx.stroke();
+  }
+  for (let gy = Math.ceil(ymin / ystep) * ystep; gy <= ymax; gy += ystep) {
+    const py = Y(gy);
+    ctx.beginPath(); ctx.moveTo(0, py); ctx.lineTo(w, py); ctx.stroke();
+  }
+
+  // axes
+  ctx.strokeStyle = axisCol;
+  ctx.lineWidth = 1.4;
+  if (ymin < 0 && ymax > 0) { const py = Y(0); ctx.beginPath(); ctx.moveTo(0, py); ctx.lineTo(w, py); ctx.stroke(); }
+  if (xmin < 0 && xmax > 0) { const px = X(0); ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, h); ctx.stroke(); }
+
+  // tick labels (drawn after axes so they sit on top)
+  const y0 = (ymin < 0 && ymax > 0) ? Y(0) : h - 4;
+  for (let gx = Math.ceil(xmin / xstep) * xstep; gx <= xmax; gx += xstep) {
+    if (Math.abs(gx) > 1e-10) ctx.fillText(fmtTick(gx), X(gx) + 3, Math.min(Math.max(y0 - 4, 10), h - 4));
+  }
+  const x0 = (xmin < 0 && xmax > 0) ? X(0) : 4;
+  for (let gy = Math.ceil(ymin / ystep) * ystep; gy <= ymax; gy += ystep) {
+    if (Math.abs(gy) > 1e-10) ctx.fillText(fmtTick(gy), Math.min(Math.max(x0 + 4, 4), w - 30), Y(gy) - 3);
+  }
+
+  // shaded area
+  if (graph.spec.shade) {
+    const { fn, a, b } = graph.spec.shade;
+    const col = cssVar('--plot-1');
+    ctx.beginPath();
+    const n = 200;
+    let started = false;
+    for (let i = 0; i <= n; i++) {
+      const x = a + (i / n) * (b - a);
+      let y; try { y = fn(x); } catch (e) { y = 0; }
+      if (!isFinite(y)) y = 0;
+      if (!started) { ctx.moveTo(X(x), Y(0)); started = true; }
+      ctx.lineTo(X(x), Y(y));
+    }
+    ctx.lineTo(X(b), Y(0));
+    ctx.closePath();
+    ctx.fillStyle = col + '2e'; // hex alpha
+    ctx.fill();
+  }
+
+  // curves
+  const yspan = ymax - ymin;
+  graph.spec.curves.forEach(c => {
+    ctx.strokeStyle = cssVar(c.colorVar);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    const n = Math.max(w * 2, 400);
+    let prevOk = false, prevY = 0;
+    for (let i = 0; i <= n; i++) {
+      const x = xmin + (i / n) * (xmax - xmin);
+      let y;
+      try { y = c.fn(x); } catch (e) { y = NaN; }
+      const ok = isFinite(y) && Math.abs(y) < 1e6;
+      if (ok && prevOk && Math.abs(y - prevY) > yspan * 3) prevOk = false; // asymptote break
+      if (ok) {
+        if (prevOk) ctx.lineTo(X(x), Y(y));
+        else ctx.moveTo(X(x), Y(y));
+      }
+      prevOk = ok;
+      if (ok) prevY = y;
+    }
+    ctx.stroke();
+  });
+
+  // points
+  graph.spec.points.forEach(p => {
+    if (!isFinite(p.y)) return;
+    ctx.beginPath();
+    ctx.arc(X(p.x), Y(p.y), 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = cssVar('--plot-pt');
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = cssVar('--card');
+    ctx.stroke();
+  });
+
+  renderLegend();
+}
+
+function renderLegend() {
+  const el = $('graph-legend');
+  el.innerHTML = '';
+  if (!graph.spec) return;
+  graph.spec.curves.forEach(c => {
+    const k = document.createElement('span');
+    k.className = 'key';
+    const dot = document.createElement('span');
+    dot.className = 'swatch';
+    dot.style.background = cssVar(c.colorVar);
+    k.appendChild(dot);
+    k.appendChild(document.createTextNode(c.label));
+    el.appendChild(k);
+  });
+  if (graph.spec.points.length) {
+    const k = document.createElement('span');
+    k.className = 'key';
+    const dot = document.createElement('span');
+    dot.className = 'dot';
+    dot.style.background = cssVar('--plot-pt');
+    k.appendChild(dot);
+    const allRoots = graph.spec.points.every(p => p.y === 0);
+    k.appendChild(document.createTextNode(
+      allRoots ? (graph.spec.points.length > 1 ? 'roots' : 'root') : 'point'));
+    el.appendChild(k);
+  }
+  if (graph.spec.areaValue != null) {
+    const k = document.createElement('span');
+    k.className = 'key';
+    k.textContent = 'area = ' + graph.spec.areaValue;
+    el.appendChild(k);
+  }
+}
+
+function showGraph(item) {
+  const spec = buildSpec(item);
+  graph.spec = spec;
+  if (!spec) { graph.view = null; drawGraph(); return; }
+  graph.view = autoView(spec);
+  drawGraph();
+}
+
+function resetGraphView() {
+  if (graph.spec) { graph.view = autoView(graph.spec); drawGraph(); }
+}
+
+/* graph interactions: drag to pan, wheel to zoom, dblclick reset */
+(function () {
+  const canvas = $('graph-canvas');
+  let dragging = null;
+
+  canvas.addEventListener('pointerdown', e => {
+    if (!graph.view) return;
+    dragging = { px: e.clientX, py: e.clientY, view: { ...graph.view } };
+    canvas.setPointerCapture(e.pointerId);
+    canvas.classList.add('panning');
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (!dragging || !graph.view) return;
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    const v = dragging.view;
+    const dx = (e.clientX - dragging.px) / w * (v.xmax - v.xmin);
+    const dy = (e.clientY - dragging.py) / h * (v.ymax - v.ymin);
+    graph.view = { xmin: v.xmin - dx, xmax: v.xmax - dx, ymin: v.ymin + dy, ymax: v.ymax + dy };
+    drawGraph();
+  });
+  const endDrag = () => { dragging = null; canvas.classList.remove('panning'); };
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+
+  canvas.addEventListener('wheel', e => {
+    if (!graph.view) return;
+    e.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const fx = (e.clientX - rect.left) / rect.width;
+    const fy = 1 - (e.clientY - rect.top) / rect.height;
+    const v = graph.view;
+    const k = e.deltaY > 0 ? 1.18 : 1 / 1.18;
+    const cx = v.xmin + fx * (v.xmax - v.xmin);
+    const cy = v.ymin + fy * (v.ymax - v.ymin);
+    graph.view = {
+      xmin: cx - (cx - v.xmin) * k,
+      xmax: cx + (v.xmax - cx) * k,
+      ymin: cy - (cy - v.ymin) * k,
+      ymax: cy + (v.ymax - cy) * k,
+    };
+    drawGraph();
+  }, { passive: false });
+
+  canvas.addEventListener('dblclick', resetGraphView);
+  $('graph-reset').addEventListener('click', resetGraphView);
+  window.addEventListener('resize', () => drawGraph());
+})();
+
+/* ==================================================================
+   UI setup
+   ================================================================== */
 
 const opGroupsEl = $('op-groups');
 GROUPS.forEach(g => {
@@ -782,10 +1249,13 @@ $('theme-toggle').addEventListener('click', () => {
   document.documentElement.setAttribute('data-theme', nxt);
   localStorage.setItem('newton-theme', nxt);
   themeIcon();
+  drawGraph();
 });
 themeIcon();
 
-/* ---------- solving ---------- */
+/* ==================================================================
+   Solving
+   ================================================================== */
 
 function buildExpression() {
   const expr = $('expr').value.trim();
@@ -820,6 +1290,35 @@ function combinedLatex(opId, exprRaw, extras, resultRaw) {
 }
 
 let currentItem = null;
+
+function stateToHash(input) {
+  const p = new URLSearchParams();
+  p.set('op', input.opId);
+  p.set('expr', input.expr);
+  if (input.tx) p.set('x', input.tx);
+  if (input.af) p.set('from', input.af);
+  if (input.at) p.set('to', input.at);
+  if (input.base) p.set('base', input.base);
+  return '#' + p.toString();
+}
+
+function applyHash() {
+  if (!location.hash || location.hash.length < 2) return false;
+  let p;
+  try { p = new URLSearchParams(location.hash.slice(1)); } catch (e) { return false; }
+  const opId = p.get('op'), expr = p.get('expr');
+  if (!opId || !expr) return false;
+  const op = OPERATIONS.find(o => o.id === opId);
+  if (!op) return false;
+  selectOp(op);
+  $('expr').value = expr;
+  $('tangent-x').value = p.get('x') || '';
+  $('area-from').value = p.get('from') || '';
+  $('area-to').value = p.get('to') || '';
+  $('log-base').value = p.get('base') || '';
+  updatePreview();
+  return true;
+}
 
 async function solve() {
   const btn = $('solve');
@@ -858,7 +1357,9 @@ async function solve() {
         },
       };
       showResult(item);
+      showGraph(item);
       addHistory(item);
+      try { history.replaceState(null, '', stateToHash(item.input)); } catch (e) {}
     }
   } catch (e) {
     showError('Request failed: ' + e.message);
@@ -871,6 +1372,8 @@ async function solve() {
 
 function showError(message) {
   currentItem = null;
+  graph.spec = null;
+  drawGraph();
   const card = $('result-card');
   card.classList.remove('visible');
   void card.offsetWidth;
@@ -915,6 +1418,11 @@ $('copy-latex').addEventListener('click', () => {
   if (!currentItem) return;
   navigator.clipboard.writeText(currentItem.latex || currentItem.result).then(() => flashCopied($('copy-latex')));
 });
+$('copy-link').addEventListener('click', () => {
+  if (!currentItem) return;
+  const url = location.origin + location.pathname + stateToHash(currentItem.input);
+  navigator.clipboard.writeText(url).then(() => flashCopied($('copy-link')));
+});
 
 /* ---------- history ---------- */
 
@@ -937,6 +1445,7 @@ function restoreItem(h) {
   }
   updatePreview();
   showResult(h);
+  if (h.input) showGraph(h);
 }
 
 function renderHistory() {
@@ -979,8 +1488,16 @@ document.querySelectorAll('input[type="text"]').forEach(input => {
   input.addEventListener('input', updatePreview);
 });
 
+document.addEventListener('keydown', e => {
+  if (e.key === '/' && !/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) {
+    e.preventDefault();
+    $('expr').focus();
+  }
+});
+
 selectOp(OPERATIONS[0]);
 renderHistory();
+if (applyHash()) solve();
 </script>
 </body>
 </html>
