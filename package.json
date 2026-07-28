@@ -1,10 +1,14 @@
 {
   "name": "newtontesting",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Newton — a symbolic math solver web app with KaTeX rendering and interactive graphing",
+  "private": true,
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "npx -y serve .",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
-  "private": true
+  "devDependencies": {
+    "vitest": "^3.2.7"
+  }
 }
