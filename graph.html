@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Newton — Interactive Grapher</title>
+<meta name="description" content="Graph any function of x interactively — multiple curves, live LaTeX preview, pan, zoom, hover readout, and shareable links. No server required.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%236d5df0'/%3E%3Ctext x='32' y='46' font-size='40' text-anchor='middle' fill='white' font-family='Georgia, serif'%3E%E2%88%AB%3C/text%3E%3C/svg%3E">
+<script>
+  (function () {
+    var t = localStorage.getItem('newton-theme');
+    if (!t) t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', t);
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand">
+      <div class="mark">&int;</div>
+      <div>
+        <h1>Newton</h1>
+        <p>Interactive grapher</p>
+      </div>
+    </div>
+    <div class="topright">
+      <nav class="nav">
+        <a href="index.html">Solver</a>
+        <a href="graph.html" class="active">Graph</a>
+      </nav>
+      <button class="theme-btn" id="theme-toggle" title="Toggle theme" aria-label="Toggle theme">&#9789;</button>
+    </div>
+  </div>
+
+  <div class="layout graphing">
+    <div>
+      <div class="card">
+        <span class="grouplabel">Functions</span>
+        <div id="eq-list"></div>
+        <button class="add-eq" id="add-eq">+ Add function</button>
+
+        <p class="hint">
+          Type any function of <code>x</code> — it graphs live as you type.
+          A leading <code>y =</code> or <code>f(x) =</code> is fine.
+          Click a color dot to hide/show a curve.
+        </p>
+
+        <span class="grouplabel" style="margin-top: 1rem;">Try one</span>
+        <div class="chips" id="example-chips"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card visible" id="graph-card">
+        <div class="card-head">
+          <h2>Graph</h2>
+          <div class="copy-row">
+            <button class="ghost-btn" id="copy-link">Copy link</button>
+            <button class="ghost-btn" id="graph-download">Download PNG</button>
+            <button class="ghost-btn" id="graph-reset">Reset view</button>
+          </div>
+        </div>
+        <canvas id="graph-canvas" class="tall" role="img" aria-label="Empty graph grid"></canvas>
+        <div class="readout" id="readout" aria-hidden="true"></div>
+        <div class="graph-note">Drag to pan &middot; scroll or pinch to zoom &middot; hover for values &middot; double-click to reset</div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Graphs render locally in your browser — no API involved
+    &middot; fractions: <code>(over)</code> or <code>/</code> &middot; constants: <code>pi</code>, <code>e</code>
+    &middot; press <kbd>/</kbd> to type a function
+  </footer>
+</div>
+
+<script type="module" src="js/graph-page.js"></script>
+</body>
+</html>

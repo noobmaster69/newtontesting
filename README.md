@@ -17,6 +17,9 @@ results as LaTeX with [KaTeX](https://katex.org/), and plots results on an inter
 - **History** — the last 20 solves persist in `localStorage`; click to restore, or press
   <kbd>↑</kbd>/<kbd>↓</kbd> in the expression field to cycle through them shell-style
 - **Light/dark theme** with system-preference detection
+- **Dedicated grapher page** (`graph.html`) — plot any functions of x with no API involved:
+  multiple curves with per-curve colors and show/hide toggles, live re-plot as you type,
+  LaTeX previews, hover crosshair with value readout, shareable links, PNG export
 
 ## Expression syntax
 
@@ -33,11 +36,14 @@ Press <kbd>/</kbd> anywhere to focus the expression input.
 
 ## Development
 
-Everything is static — `index.html`, `styles.css`, and two ES modules:
+Everything is static — `index.html` (solver), `graph.html` (grapher), `styles.css`, and ES modules:
 
 - [`js/parser.js`](js/parser.js) — tokenizer, LaTeX emitter, and a compiler that turns
   expressions into JS functions for plotting (pure functions, fully unit-tested)
-- [`js/app.js`](js/app.js) — UI, API calls, graphing, history
+- [`js/plot.js`](js/plot.js) — reusable canvas plotter (pan/zoom/pinch, hover crosshair,
+  autoscaling, PNG export) shared by both pages
+- [`js/app.js`](js/app.js) — solver UI, API calls, history
+- [`js/graph-page.js`](js/graph-page.js) — the interactive grapher page
 
 ```sh
 npm start        # serve locally (http://localhost:3000)

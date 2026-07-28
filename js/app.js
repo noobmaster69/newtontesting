@@ -1,4 +1,5 @@
 import { toLatex, compile, evalConst } from './parser.js';
+import { Plot, cssVar } from './plot.js';
 
 const API_BASE = 'https://newton.vercel.app/api/v2';
 const API_TIMEOUT_MS = 12000;
@@ -100,14 +101,7 @@ function updatePreview() {
    Graphing
    ================================================================== */
 
-const graph = {
-  spec: null,          // { curves:[{fn,label,colorVar}], points:[{x,y}], shade:{fn,a,b}, areaValue, xrange:[a,b], exprText }
-  view: null,          // { xmin,xmax,ymin,ymax }
-};
-
-function cssVar(name) {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-}
+const plot = new Plot($('graph-canvas'));
 
 function buildSpec(item) {
   let f;
@@ -155,182 +149,20 @@ function buildSpec(item) {
   return spec;
 }
 
-function sampleFinite(fn, xmin, xmax, n) {
-  const vals = [];
-  for (let i = 0; i < n; i++) {
-    const x = xmin + (i / (n - 1)) * (xmax - xmin);
-    let y;
-    try { y = fn(x); } catch (e) { y = NaN; }
-    if (isFinite(y) && Math.abs(y) < 1e6) vals.push(y);
-  }
-  return vals;
-}
-
-function autoView(spec) {
-  const [xmin, xmax] = spec.xrange;
-  let vals = [];
-  spec.curves.forEach(c => { vals = vals.concat(sampleFinite(c.fn, xmin, xmax, 300)); });
-  spec.points.forEach(p => vals.push(p.y));
-  if (!vals.length) return { xmin, xmax, ymin: -5, ymax: 5 };
-  vals.sort((a, b) => a - b);
-  let lo = vals[Math.floor(vals.length * 0.04)];
-  let hi = vals[Math.ceil(vals.length * 0.96) - 1];
-  if (!isFinite(lo)) lo = -5;
-  if (!isFinite(hi)) hi = 5;
-  if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
-  // keep the x-axis in view when it's nearby
-  const span = hi - lo;
-  if (lo > 0 && lo < span) lo = 0;
-  if (hi < 0 && -hi < span) hi = 0;
-  const pad = (hi - lo) * 0.12;
-  return { xmin, xmax, ymin: lo - pad, ymax: hi + pad };
-}
-
-function niceStep(range, target) {
-  const rough = range / target;
-  const mag = Math.pow(10, Math.floor(Math.log10(rough)));
-  for (const m of [1, 2, 5, 10]) {
-    if (rough <= m * mag) return m * mag;
-  }
-  return 10 * mag;
-}
-
-function fmtTick(v) {
-  if (Math.abs(v) < 1e-10) return '0';
-  const a = Math.abs(v);
-  if (a >= 10000 || a < 0.001) return v.toExponential(0);
-  return parseFloat(v.toPrecision(4)).toString();
-}
-
 function graphAltText() {
-  if (!graph.spec) return 'Empty graph';
-  const parts = graph.spec.curves.map(c => c.label);
-  let out = 'Interactive graph of ' + graph.spec.exprText + ' showing ' + parts.join(', ');
-  if (graph.spec.points.length) out += ' with ' + graph.spec.points.length + ' marked point' + (graph.spec.points.length > 1 ? 's' : '');
-  if (graph.spec.areaValue != null) out += ', shaded area = ' + graph.spec.areaValue;
+  if (!plot.spec) return 'Empty graph';
+  const parts = plot.spec.curves.map(c => c.label);
+  let out = 'Interactive graph of ' + plot.spec.exprText + ' showing ' + parts.join(', ');
+  if (plot.spec.points.length) out += ' with ' + plot.spec.points.length + ' marked point' + (plot.spec.points.length > 1 ? 's' : '');
+  if (plot.spec.areaValue != null) out += ', shaded area = ' + plot.spec.areaValue;
   return out;
-}
-
-function drawGraph() {
-  const card = $('graph-card');
-  if (!graph.spec || !graph.view) { card.classList.remove('visible'); return; }
-  card.classList.add('visible');
-
-  const canvas = $('graph-canvas');
-  canvas.setAttribute('aria-label', graphAltText());
-  const dpr = window.devicePixelRatio || 1;
-  const w = canvas.clientWidth || 600;
-  const h = canvas.clientHeight || 280;
-  canvas.width = w * dpr;
-  canvas.height = h * dpr;
-  const ctx = canvas.getContext('2d');
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, w, h);
-
-  const { xmin, xmax, ymin, ymax } = graph.view;
-  const X = x => ((x - xmin) / (xmax - xmin)) * w;
-  const Y = y => h - ((y - ymin) / (ymax - ymin)) * h;
-
-  const gridCol = cssVar('--plot-grid');
-  const axisCol = cssVar('--plot-axis');
-  const textCol = cssVar('--muted');
-
-  // grid + ticks
-  ctx.lineWidth = 1;
-  ctx.font = '10px "JetBrains Mono", monospace';
-  ctx.fillStyle = textCol;
-  const xstep = niceStep(xmax - xmin, 8);
-  const ystep = niceStep(ymax - ymin, 6);
-  ctx.strokeStyle = gridCol;
-  for (let gx = Math.ceil(xmin / xstep) * xstep; gx <= xmax; gx += xstep) {
-    const px = X(gx);
-    ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, h); ctx.stroke();
-  }
-  for (let gy = Math.ceil(ymin / ystep) * ystep; gy <= ymax; gy += ystep) {
-    const py = Y(gy);
-    ctx.beginPath(); ctx.moveTo(0, py); ctx.lineTo(w, py); ctx.stroke();
-  }
-
-  // axes
-  ctx.strokeStyle = axisCol;
-  ctx.lineWidth = 1.4;
-  if (ymin < 0 && ymax > 0) { const py = Y(0); ctx.beginPath(); ctx.moveTo(0, py); ctx.lineTo(w, py); ctx.stroke(); }
-  if (xmin < 0 && xmax > 0) { const px = X(0); ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, h); ctx.stroke(); }
-
-  // tick labels (drawn after axes so they sit on top)
-  const y0 = (ymin < 0 && ymax > 0) ? Y(0) : h - 4;
-  for (let gx = Math.ceil(xmin / xstep) * xstep; gx <= xmax; gx += xstep) {
-    if (Math.abs(gx) > 1e-10) ctx.fillText(fmtTick(gx), X(gx) + 3, Math.min(Math.max(y0 - 4, 10), h - 4));
-  }
-  const x0 = (xmin < 0 && xmax > 0) ? X(0) : 4;
-  for (let gy = Math.ceil(ymin / ystep) * ystep; gy <= ymax; gy += ystep) {
-    if (Math.abs(gy) > 1e-10) ctx.fillText(fmtTick(gy), Math.min(Math.max(x0 + 4, 4), w - 30), Y(gy) - 3);
-  }
-
-  // shaded area
-  if (graph.spec.shade) {
-    const { fn, a, b } = graph.spec.shade;
-    const col = cssVar('--plot-1');
-    ctx.beginPath();
-    const n = 200;
-    let started = false;
-    for (let i = 0; i <= n; i++) {
-      const x = a + (i / n) * (b - a);
-      let y; try { y = fn(x); } catch (e) { y = 0; }
-      if (!isFinite(y)) y = 0;
-      if (!started) { ctx.moveTo(X(x), Y(0)); started = true; }
-      ctx.lineTo(X(x), Y(y));
-    }
-    ctx.lineTo(X(b), Y(0));
-    ctx.closePath();
-    ctx.fillStyle = col + '2e'; // hex alpha
-    ctx.fill();
-  }
-
-  // curves
-  const yspan = ymax - ymin;
-  graph.spec.curves.forEach(c => {
-    ctx.strokeStyle = cssVar(c.colorVar);
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    const n = Math.max(w * 2, 400);
-    let prevOk = false, prevY = 0;
-    for (let i = 0; i <= n; i++) {
-      const x = xmin + (i / n) * (xmax - xmin);
-      let y;
-      try { y = c.fn(x); } catch (e) { y = NaN; }
-      const ok = isFinite(y) && Math.abs(y) < 1e6;
-      if (ok && prevOk && Math.abs(y - prevY) > yspan * 3) prevOk = false; // asymptote break
-      if (ok) {
-        if (prevOk) ctx.lineTo(X(x), Y(y));
-        else ctx.moveTo(X(x), Y(y));
-      }
-      prevOk = ok;
-      if (ok) prevY = y;
-    }
-    ctx.stroke();
-  });
-
-  // points
-  graph.spec.points.forEach(p => {
-    if (!isFinite(p.y)) return;
-    ctx.beginPath();
-    ctx.arc(X(p.x), Y(p.y), 4.5, 0, Math.PI * 2);
-    ctx.fillStyle = cssVar('--plot-pt');
-    ctx.fill();
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = cssVar('--card');
-    ctx.stroke();
-  });
-
-  renderLegend();
 }
 
 function renderLegend() {
   const el = $('graph-legend');
   el.innerHTML = '';
-  if (!graph.spec) return;
-  graph.spec.curves.forEach(c => {
+  if (!plot.spec) return;
+  plot.spec.curves.forEach(c => {
     const k = document.createElement('span');
     k.className = 'key';
     const dot = document.createElement('span');
@@ -340,156 +172,47 @@ function renderLegend() {
     k.appendChild(document.createTextNode(c.label));
     el.appendChild(k);
   });
-  if (graph.spec.points.length) {
+  if (plot.spec.points.length) {
     const k = document.createElement('span');
     k.className = 'key';
     const dot = document.createElement('span');
     dot.className = 'dot';
     dot.style.background = cssVar('--plot-pt');
     k.appendChild(dot);
-    const allRoots = graph.spec.points.every(p => p.y === 0);
+    const allRoots = plot.spec.points.every(p => p.y === 0);
     k.appendChild(document.createTextNode(
-      allRoots ? (graph.spec.points.length > 1 ? 'roots' : 'root') : 'point'));
+      allRoots ? (plot.spec.points.length > 1 ? 'roots' : 'root') : 'point'));
     el.appendChild(k);
   }
-  if (graph.spec.areaValue != null) {
+  if (plot.spec.areaValue != null) {
     const k = document.createElement('span');
     k.className = 'key';
-    k.textContent = 'area = ' + graph.spec.areaValue;
+    k.textContent = 'area = ' + plot.spec.areaValue;
     el.appendChild(k);
   }
 }
 
 function showGraph(item) {
   const spec = buildSpec(item);
-  graph.spec = spec;
-  if (!spec) { graph.view = null; drawGraph(); return; }
-  graph.view = autoView(spec);
-  drawGraph();
+  const card = $('graph-card');
+  if (!spec) {
+    card.classList.remove('visible');
+    plot.setSpec(null);
+  } else {
+    card.classList.add('visible');
+    plot.setSpec(spec);
+    $('graph-canvas').setAttribute('aria-label', graphAltText());
+  }
+  renderLegend();
 }
 
-function resetGraphView() {
-  if (graph.spec) { graph.view = autoView(graph.spec); drawGraph(); }
+function hideGraph() {
+  $('graph-card').classList.remove('visible');
+  plot.setSpec(null);
 }
 
-function downloadGraph() {
-  if (!graph.spec) return;
-  const canvas = $('graph-canvas');
-  const out = document.createElement('canvas');
-  out.width = canvas.width;
-  out.height = canvas.height;
-  const ctx = out.getContext('2d');
-  ctx.fillStyle = cssVar('--input-bg');
-  ctx.fillRect(0, 0, out.width, out.height);
-  ctx.drawImage(canvas, 0, 0);
-  out.toBlob(blob => {
-    if (!blob) return;
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'newton-graph.png';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  });
-}
-
-/* graph interactions: drag to pan, wheel/pinch to zoom, dblclick reset */
-(function () {
-  const canvas = $('graph-canvas');
-  const pointers = new Map();   // active pointers on the canvas
-  let dragging = null;          // single-pointer pan state
-  let pinch = null;             // two-pointer zoom state
-
-  canvas.addEventListener('pointerdown', e => {
-    if (!graph.view) return;
-    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    canvas.setPointerCapture(e.pointerId);
-    if (pointers.size === 2) {
-      const [p1, p2] = [...pointers.values()];
-      pinch = {
-        view: { ...graph.view },
-        d0: Math.hypot(p2.x - p1.x, p2.y - p1.y) || 1,
-        m0: { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 },
-      };
-      dragging = null;
-    } else if (pointers.size === 1) {
-      dragging = { px: e.clientX, py: e.clientY, view: { ...graph.view } };
-      canvas.classList.add('panning');
-    }
-  });
-
-  canvas.addEventListener('pointermove', e => {
-    if (!pointers.has(e.pointerId) || !graph.view) return;
-    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-
-    if (pinch && pointers.size === 2) {
-      const [p1, p2] = [...pointers.values()];
-      const d1 = Math.hypot(p2.x - p1.x, p2.y - p1.y) || 1;
-      const m1 = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
-      const rect = canvas.getBoundingClientRect();
-      const v = pinch.view;
-      const k = pinch.d0 / d1;
-      // data coords under the starting midpoint stay under the current midpoint
-      const fx0 = (pinch.m0.x - rect.left) / rect.width;
-      const fy0 = 1 - (pinch.m0.y - rect.top) / rect.height;
-      const cx = v.xmin + fx0 * (v.xmax - v.xmin);
-      const cy = v.ymin + fy0 * (v.ymax - v.ymin);
-      const sx = (v.xmax - v.xmin) * k;
-      const sy = (v.ymax - v.ymin) * k;
-      const fx1 = (m1.x - rect.left) / rect.width;
-      const fy1 = 1 - (m1.y - rect.top) / rect.height;
-      graph.view = {
-        xmin: cx - fx1 * sx, xmax: cx + (1 - fx1) * sx,
-        ymin: cy - fy1 * sy, ymax: cy + (1 - fy1) * sy,
-      };
-      drawGraph();
-    } else if (dragging) {
-      const w = canvas.clientWidth, h = canvas.clientHeight;
-      const v = dragging.view;
-      const dx = (e.clientX - dragging.px) / w * (v.xmax - v.xmin);
-      const dy = (e.clientY - dragging.py) / h * (v.ymax - v.ymin);
-      graph.view = { xmin: v.xmin - dx, xmax: v.xmax - dx, ymin: v.ymin + dy, ymax: v.ymax + dy };
-      drawGraph();
-    }
-  });
-
-  const endPointer = e => {
-    pointers.delete(e.pointerId);
-    pinch = null;
-    if (pointers.size === 1 && graph.view) {
-      const [p] = [...pointers.values()];
-      dragging = { px: p.x, py: p.y, view: { ...graph.view } };
-    } else {
-      dragging = null;
-      canvas.classList.remove('panning');
-    }
-  };
-  canvas.addEventListener('pointerup', endPointer);
-  canvas.addEventListener('pointercancel', endPointer);
-
-  canvas.addEventListener('wheel', e => {
-    if (!graph.view) return;
-    e.preventDefault();
-    const rect = canvas.getBoundingClientRect();
-    const fx = (e.clientX - rect.left) / rect.width;
-    const fy = 1 - (e.clientY - rect.top) / rect.height;
-    const v = graph.view;
-    const k = e.deltaY > 0 ? 1.18 : 1 / 1.18;
-    const cx = v.xmin + fx * (v.xmax - v.xmin);
-    const cy = v.ymin + fy * (v.ymax - v.ymin);
-    graph.view = {
-      xmin: cx - (cx - v.xmin) * k,
-      xmax: cx + (v.xmax - cx) * k,
-      ymin: cy - (cy - v.ymin) * k,
-      ymax: cy + (v.ymax - cy) * k,
-    };
-    drawGraph();
-  }, { passive: false });
-
-  canvas.addEventListener('dblclick', resetGraphView);
-  $('graph-reset').addEventListener('click', resetGraphView);
-  $('graph-download').addEventListener('click', downloadGraph);
-  window.addEventListener('resize', () => drawGraph());
-})();
+$('graph-reset').addEventListener('click', () => plot.resetView());
+$('graph-download').addEventListener('click', () => plot.downloadPNG('newton-graph.png'));
 
 /* ==================================================================
    UI setup
@@ -570,7 +293,8 @@ $('theme-toggle').addEventListener('click', () => {
   document.documentElement.setAttribute('data-theme', nxt);
   localStorage.setItem('newton-theme', nxt);
   themeIcon();
-  drawGraph();
+  plot.draw();
+  renderLegend();
 });
 themeIcon();
 
@@ -703,8 +427,7 @@ async function solve() {
 
 function showError(message) {
   currentItem = null;
-  graph.spec = null;
-  drawGraph();
+  hideGraph();
   const card = $('result-card');
   card.classList.remove('visible');
   void card.offsetWidth;
